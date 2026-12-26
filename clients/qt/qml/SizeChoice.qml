@@ -1,7 +1,7 @@
 import QtQuick
 import Ovdj.Core
 
-// S, M and L (#351): how many cells a shortcut takes. One there is no room for is grey.
+// XS (#419, where it is offered), S, M and L (#351): how many cells a shortcut takes. One there is no room for is grey.
 Row {
     id: s
     property string named
@@ -9,7 +9,7 @@ Row {
     property var can: ({ S: true, M: true, L: true })
     signal chosen(string size)
     Repeater {
-        model: ["S", "M", "L"]
+        model: (s.can.XS || s.size === "XS" ? ["XS"] : []).concat(["S", "M", "L"])
         Rectangle {
             required property string modelData
             readonly property bool on: s.size === modelData

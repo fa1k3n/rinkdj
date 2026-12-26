@@ -266,10 +266,13 @@ private slots:
         QCOMPARE(pad().value("st").toString(), "playing");
         QCOMPARE(pad().value("song").toString(), song);
         QCOMPARE(pad().value("label").toString(), "PLAYING");
+        // DC-164: the bar stays until it is silent
+        QVERIFY(!game->now().value("has").toBool() && game->now().value("heard").toBool());
+        QCOMPARE(game->now().value("goesClip").toString(), song);
         game->tapPad("1-60");
         QVERIFY(gotCommand("PLAY 1-60"));
         QTRY_VERIFY_WITH_TIMEOUT(pad().value("st").toString() != "playing", 2000);
-        QVERIFY(game->leaving("1-60").isEmpty());
+        QVERIFY(game->leaving("1-60").isEmpty() && !game->now().value("heard").toBool());
         // silent sooner than its END said: Stop now (#280)
         fake->push("END", QString(R"({"seq":3,"layer":"1-60","clip":"%1","reason":"STOPPED","fade":8000})").arg(song));
         QTRY_COMPARE(pad().value("st").toString(), "playing");
@@ -351,12 +354,61 @@ private slots:
         QCOMPARE(s.value("ingame/duck").toInt(), 35);
     }
 
-    /// DC-97: Hand over, the marks on the pads, and a song that begins a moment after it is told.
+    /// DC-163, DC-164: what is armed comes with the state and with its event; one press arms, and the shortcuts say how they go over.
+    void aTransitionIsArmed() {
+        const auto button = [&](const QString &sid) {
+            for (int i = 0; i < game->buttons()->count(); ++i)
+                if (game->buttons()->get(i).value("sid") == sid)
+                    return game->buttons()->get(i);
+            return QVariantMap();
+        };
+        fake->push("TRANSITION", R"({"kind":"cut"})");
+        QTRY_VERIFY(button("cut").value("lit").toBool());
+        QVERIFY(!button("crossfade").value("lit").toBool() && !button("beat").value("lit").toBool());
+        QVERIFY(button("cut").value("small").toBool());
+        QCOMPARE(button("cut").value("icon").toString(), "tcut");
+        QCOMPARE(game->pads()->get(1).value("how").toString(), "");
+        game->press("crossfade");
+        QVERIFY(gotCommand("TRANSITION ARM CROSSFADE 4000"));
+        fake->push("TRANSITION", R"({"kind":"crossfade","length":4000})");
+        QTRY_VERIFY(button("crossfade").value("lit").toBool() && !button("cut").value("lit").toBool());
+        game->press("beat");
+        QVERIFY(gotCommand("TRANSITION ARM BEAT 8"));
+        // another length than any shortcut has: it is still a crossfade that is armed
+        fake->push("TRANSITION", R"({"kind":"crossfade","length":7000})");
+        QTest::qWait(100);
+        QVERIFY(button("crossfade").value("lit").toBool());
+        QCOMPARE(OvcpRules::armCommand("next", {{"kind", "cut"}}), QString("TRANSITION ARM CROSSFADE 4000"));
+        QCOMPARE(OvcpRules::armCommand("next", {{"kind", "crossfade"}, {"length", 7000}}), QString("TRANSITION ARM BEAT 8"));
+        QCOMPARE(OvcpRules::armCommand("next", {{"kind", "beat"}}), QString("TRANSITION ARM CUT"));
+        // while something plays: how each would come in; the one that plays says nothing
+        QJsonObject one = fake->channels["1"].toObject(), layers = one["layers"].toObject(), home = layers["60"].toObject();
+        const QJsonObject before = fake->channels["1"].toObject();
+        home["foreground"] = QJsonObject{{"clip", "goals/rock-the-rink"}, {"position", 5000}, {"length", 60000}};
+        layers["60"] = home;
+        one["layers"] = layers;
+        fake->channels["1"] = one;
+        fake->push("BEATS", R"({"layer":"1-60"})");
+        fake->push("TRANSITION", R"({"kind":"beat","beats":8,"length":4000,"lanes":["1-20"]})");
+        const auto how = [&](const QString &addr) { return game->padOf(addr).value("how").toString(); };
+        QTRY_COMPARE_WITH_TIMEOUT(how("1-20"), QString("beat"), 3000);
+        QCOMPARE(how("1-60"), QString());
+        QVERIFY(game->now().value("has").toBool() && game->now().value("heard").toBool());
+        QCOMPARE(game->now().value("name").toString(), "Home goal");
+        fake->push("TRANSITION", R"({"kind":"beat","beats":8,"length":4000,"lanes":[]})");
+        QTRY_COMPARE(how("1-20"), QString("crossfade")); // it cannot meet the beat
+        fake->push("TRANSITION", R"({"kind":"cut"})");
+        QTRY_COMPARE(how("1-20"), QString());
+        fake->channels["1"] = before;
+        fake->push("BEATS", R"({"layer":"1-60"})");
+        QTest::qWait(300);
+    }
+
+    /// DC-97: a lane that hands over, the marks on the pads, and a song that begins a moment after it is told.
     void handOver() {
-        QVERIFY(!game->handover().value("can").toBool());
-        QCOMPARE(game->handover().value("says").toString(), "No hand-over set");
+        QVERIFY(!game->canHandOver("1-60"));
         QCOMPARE(game->pads()->get(0).value("then").toString(), "");
-        game->handOver(); // gray: nothing goes out
+        game->handOverFrom("1-60"); // nothing goes out
         QJsonObject one = fake->channels["1"].toObject(), layers = one["layers"].toObject(), home = layers["60"].toObject();
         home["then"] = QJsonObject{{"lane", "1-20"}, {"beat", 8}};
         home["match"] = "ON";
@@ -365,20 +417,18 @@ private slots:
         fake->channels["1"] = one;
         const int events = game->events()->count();
         fake->push("BEATS", R"({"layer":"1-60","match":"ON"})");
-        QVERIFY(QTest::qWaitFor([&] { return game->handover().value("can").toBool(); }, 2000));
+        QVERIFY(QTest::qWaitFor([&] { return game->canHandOver("1-60"); }, 2000));
         QCOMPARE(game->events()->count(), events); // no event of the match
-        QCOMPARE(game->handover().value("says").toString(), "To Break music, on the beat");
         QVERIFY(QTest::qWaitFor([&] { return !game->pads()->get(0).value("then").toString().isEmpty(); }, 2000)); // shown soon after (#278)
         const QVariantMap goal = game->pads()->get(0), rest = game->pads()->get(2);
         QCOMPARE(goal.value("then").toString(), "Break music");
         QCOMPARE(goal.value("beat").toBool(), true);
         QCOMPARE(goal.value("thenIcon"), game->pads()->get(2).value("icon"));
         QCOMPARE(goal.value("thenColor"), game->pads()->get(2).value("color"));
-        QCOMPARE(game->handover().value("how").toString(), "on the beat");
         QCOMPARE(rest.value("addr").toString(), "1-20");
         QCOMPARE(rest.value("label").toString(), "NEXT");
         QVERIFY(!fake->commands().join('|').contains("THEN"));
-        game->handOver();
+        game->handOverFrom("1-60");
         QVERIFY(gotCommand("PLAY 1-60 THEN"));
         // it comes in later than it is told: its time stands still until then
         layers["60"] = QJsonObject{{"name", "Home goal"}};

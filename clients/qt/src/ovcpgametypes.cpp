@@ -98,6 +98,15 @@ QJsonObject OvcpGameTypes::shippedFile(const QJsonObject &entry) const {
         v = l;
     }
     gt["lanes"] = lanes;
+    // those of the automations that have a name of their own, in their order
+    QJsonArray all = gt.value("automation").toArray(), called = words.value("automation").toArray();
+    for (QJsonValueRef v : all)
+        if (QJsonObject a = v.toObject(); a.contains("name") && !called.isEmpty()) {
+            a["name"] = called.takeAt(0);
+            v = a;
+        }
+    if (!all.isEmpty())
+        gt["automation"] = all;
     return gt;
 }
 
@@ -331,16 +340,16 @@ QVariantList OvcpGameTypes::blocks() const {
     QVariantList out;
     for (const Shortcuts::Shortcut &s : m_draft) {
         const QJsonObject lane = m_game->lane(s.lane());
-        auto [icon, color] = lane.isEmpty() ? std::pair<QString, QString>(Shortcuts::iconOf(s.actions.value(0).kind), s.does("stopnow") ? "danger" : "acc") : lookOf(lane);
+        auto [icon, color] = lane.isEmpty() ? std::pair<QString, QString>(Shortcuts::iconOf(s.actions.value(0)), s.does("stopnow") ? "danger" : "acc") : lookOf(lane);
         QVariantList actions;
         for (const Shortcuts::Action &a : s.actions)
             actions << QVariantMap{{"kind", a.kind}, {"arg", a.arg}};
         QVariantMap sizes;
-        for (const char z : {'S', 'M', 'L'})
-            sizes[QString(QChar(z))] = z == s.size || Shortcuts::sized(m_draft, s.id, z).has_value();
+        for (const char z : {'X', 'S', 'M', 'L'})
+            sizes[Shortcuts::sizeName(z)] = z == s.size || Shortcuts::sized(m_draft, s.id, z).has_value();
         const QRect at = s.cells();
-        out << QVariantMap{{"id", s.id}, {"own", s.name}, {"name", s.name.isEmpty() ? lane.value("name").toString() : s.name}, {"icon", s.icon.isEmpty() ? icon : s.icon},
-                           {"color", s.color.isEmpty() ? color : s.color}, {"size", QString(QChar(s.size))}, {"x", at.x()}, {"y", at.y()}, {"w", at.width()}, {"h", at.height()},
+        out << QVariantMap{{"id", s.id}, {"own", s.name}, {"ownIcon", s.icon}, {"ownColor", s.color}, {"name", s.name.isEmpty() ? lane.value("name").toString() : s.name}, {"icon", s.icon.isEmpty() ? icon : s.icon},
+                           {"color", s.color.isEmpty() ? color : s.color}, {"size", Shortcuts::sizeName(s.size)}, {"x", at.x() / 2.}, {"y", at.y() / 2.}, {"w", at.width() / 2.}, {"h", at.height() / 2.},
                            {"sizes", sizes}, {"lane", s.lane()}, {"actions", actions}};
     }
     return out;
@@ -373,20 +382,26 @@ void OvcpGameTypes::asItCame() {
     emit draftChanged();
 }
 
-void OvcpGameTypes::moveBlock(const QString &id, int x, int y) {
-    m_draft = Shortcuts::moved(m_draft, id, {x, y});
+/// The place nearest to this one, in cells, that a block of its size can have.
+static QPoint nearest(const Shortcuts::List &l, const QString &id, double x, double y) {
+    const bool small = std::any_of(l.begin(), l.end(), [&](const auto &s) { return s.id == id && s.size == 'X'; });
+    return small ? QPoint(qRound(x * 2), qRound(y * 2)) : QPoint(qRound(x) * 2, qRound(y) * 2);
+}
+
+void OvcpGameTypes::moveBlock(const QString &id, double x, double y) {
+    m_draft = Shortcuts::moved(m_draft, id, nearest(m_draft, id, x, y));
     emit draftChanged();
 }
 
-QRect OvcpGameTypes::blockMovedTo(const QString &id, int x, int y) const {
-    for (const Shortcuts::Shortcut &s : Shortcuts::moved(m_draft, id, {x, y}))
+QRectF OvcpGameTypes::blockMovedTo(const QString &id, double x, double y) const {
+    for (const Shortcuts::Shortcut &s : Shortcuts::moved(m_draft, id, nearest(m_draft, id, x, y)))
         if (s.id == id)
-            return s.cells();
+            return {QPointF(s.at) / 2, QSizeF(s.cells().size()) / 2};
     return {};
 }
 
 void OvcpGameTypes::sizeBlock(const QString &id, const QString &size) {
-    if (const auto l = Shortcuts::sized(m_draft, id, size.isEmpty() ? 'S' : size[0].toLatin1()))
+    if (const auto l = Shortcuts::sized(m_draft, id, Shortcuts::sizeOf(size)))
         m_draft = *l;
     emit draftChanged();
 }
@@ -402,29 +417,26 @@ QString OvcpGameTypes::setBlock(const QString &id, const QVariantMap &is) {
         return tr("Choose what it does");
     // a name and a look that are the lane's own are not kept: they follow the lane
     const QJsonObject lane = m_game->lane(s.lane());
-    const auto [icon, color] = lane.isEmpty() ? std::pair<QString, QString>(Shortcuts::iconOf(s.actions[0].kind), QString()) : lookOf(lane);
+    const auto [icon, color] = lane.isEmpty() ? std::pair<QString, QString>(Shortcuts::iconOf(s.actions[0]), QString()) : lookOf(lane);
     s.name = is.value("name").toString().trimmed();
     if (s.name == lane.value("name").toString())
         s.name.clear();
     s.icon = is.value("icon").toString() == icon ? QString() : is.value("icon").toString();
     s.color = is.value("color").toString() == color ? QString() : is.value("color").toString();
-    const QString size = is.value("size").toString();
-    s.size = size == "L" ? 'L' : size == "M" ? 'M' : 'S';
+    s.size = Shortcuts::sizeOf(is.value("size").toString());
+    if (s.size == 'X' && !Shortcuts::maySmall(s))
+        s.size = 'S'; // it was one before it did this too
     if (id.isEmpty()) {
         const auto l = Shortcuts::added(m_draft, s);
         if (!l)
             return tr("There is no room: make another shortcut smaller first");
         m_draft = *l;
     } else {
-        if (!Shortcuts::mayDo(m_draft, id, s.actions))
-            return tr("There must always be a way to cut all sound at once, so Stop now stays here");
         Shortcuts::List l = m_draft;
         for (Shortcuts::Shortcut &was : l)
             if (was.id == id) {
-                const char want = s.size;
-                s.at = was.at, s.size = was.size;
-                was = s;
-                s.size = want;
+                s.at = was.at;
+                was.name = s.name, was.icon = s.icon, was.color = s.color, was.actions = s.actions;
             }
         const auto sized = Shortcuts::sized(l, id, s.size);
         if (!sized)
@@ -545,7 +557,7 @@ void OvcpGameTypes::readPresets() {
         for (const QJsonValue &l : lanes)
             songs += l.toObject().value("clips").toArray().size();
         const QJsonObject own = o.value("client").toObject();
-        // Announce, Hand over and the stops are in every one: the others are told
+        // Announce and the transitions are in every one: the others are told
         if (own.contains("shortcuts")) {
             const Shortcuts::List l = Shortcuts::read(own.value("shortcuts").toArray());
             pads = std::count_if(l.begin(), l.end(), [](const auto &s) { return s.does("play") || s.does("run"); });

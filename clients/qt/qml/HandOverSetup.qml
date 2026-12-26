@@ -64,7 +64,7 @@ Column {
     Txt { objectName: h.named + "-says"; visible: !!h.then; width: parent.width; wrapMode: Text.WordWrap; elide: Text.ElideNone; px: 12
           color: h.known && (!h.kept.can || h.kept.beat && !h.kept.onBeat) ? Rink.warn : Rink.mute
           text: !h.then ? "" : (!h.known ? (h.then.beat ? qsTr("When it is saved, it says how the songs that are next will meet. ") : "") : !h.kept.can ? h.kept.says + ". " : h.kept.beat ? qsTr("The songs that are next: %1. ").arg(h.kept.how) : "")
-                + qsTr("It goes over at the end of the song, or when you press Hand over.") }
+                + qsTr("It goes over at the end of the song.") }
 
     Head { visible: !h.brief; text: qsTr("A press also starts") }
     Flow {

@@ -132,6 +132,9 @@ struct HandOver {
 HandOver handOverOf(const QString &addr, const QJsonObject &channels);
 /// What a press of Hand over does now: of the lanes that play, the one on top that can.
 HandOver handsOver(const QJsonObject &channels);
+/// What arms a transition (#419): "cut", "crossfade 4000", "beat 8"; "next" goes from the one armed `now` to Cut, a crossfade of 4 s and
+/// 8 beats in turn.
+QString armCommand(const QString &how, const QJsonObject &now);
 /// Has the lane played this clip already (its cover is gray then)?
 bool played(const QJsonObject &lane, const QString &clip);
 /// The game clock within its period: `clock` is the total time ("27:00" is 7:00 into the 2nd period).

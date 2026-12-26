@@ -106,7 +106,7 @@ Window {
         anchors.fill: parent; z: 100
         visible: win.view === "in-game" || win.leaving
         enabled: win.view === "in-game"
-        sourceComponent: Component { OvcpInGame { here: win.view === "in-game"; onGo: (v) => win.go(v) } }
+        sourceComponent: Component { OvcpInGame { barRoom: nowBar.room; here: win.view === "in-game"; onGo: (v) => win.go(v) } }
         onLoaded: item.forceActiveFocus()
     }
 
@@ -131,14 +131,22 @@ Window {
     }
 
     // in In-game under a banner of its own if there is one, else in that place, clear of the shortcuts; elsewhere at the bottom
-    LocalPlayBar { z: 102; anchors.horizontalCenter: parent.horizontalCenter
-                   y: win.view !== "in-game" ? parent.height - height - 46 : !OvcpGame.up || OvcpGame.sound.banner ? 144 : 76 }
+    LocalPlayBar { z: 103; anchors.horizontalCenter: parent.horizontalCenter
+                   y: win.view !== "in-game" ? parent.height - height - 46 - nowBar.room : !OvcpGame.up || OvcpGame.sound.banner ? 144 : 76 }
+
+    // what is heard, and what stops it, on every page (#419): above the strip at the bottom, or at the very bottom under an open Game sheet
+    NowBar {
+        id: nowBar
+        z: 101; x: 92; width: parent.width - x
+        readonly property bool sheet: win.view === "in-game" && !!OvcpGame.sheet.show && OvcpGame.sheet.mode !== "collapsed"
+        y: parent.height - height - (sheet ? 0 : 32)
+    }
 
     // while the headphones button is on (#215): over every view, and it takes no press
     Rectangle {
         objectName: "listening-tint"
         visible: OvcpGame.listening
-        anchors.fill: parent; z: 101
+        anchors.fill: parent; z: 102
         color: Qt.alpha(OvcpLook.pfl, .13); border.width: 6; border.color: OvcpLook.pfl
     }
 
@@ -185,7 +193,8 @@ Window {
             id: main
             x: 92 + 20; y: 70 + 16
             width: parent.width - x - 20
-            height: foot.y - y - 14
+            // the Mixer keeps the bar's room free always: a fader must not move under the hand when a song starts or ends (#419)
+            height: foot.y - y - 14 - (win.view === "mixer" ? nowBar.height : nowBar.room)
             Rectangle {
                 id: offline
                 objectName: "offline-banner"

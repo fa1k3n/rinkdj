@@ -1,6 +1,6 @@
 *** Settings ***
 Documentation     In-game's shortcuts as the operator makes them (#351), against a real ovdj-engine: Edit at the top, sizes, moving, a
-...               shortcut with more than one action, what may not go, and the Set list that says which lanes have one.
+...               shortcut with more than one action, and the Set list that says which lanes have one.
 Resource          ../resources/common.resource
 Suite Setup       Start With Songs
 Suite Teardown    Stop OV DJ Desktop
@@ -96,16 +96,11 @@ One Press Does Two Things At Once
     ${log}=    OVCP Log
     Should Contain X Times    ${log}    → AUTOMATION RUN 1    1
 
-The Right Click Has The Rest, And The Last Stop Now Stays
+The Right Click Has The Rest
     [Tags]    DC-150
     Click    ingame-edit
-    Right Click    edit-stopnow
-    Take Screenshot    shortcuts-menu
-    Click    edit-menu-remove
-    Text Should Be    edit-ask    Stop now stays in In-game
-    Take Screenshot    shortcuts-stays
-    Click    edit-ask-no
     Right Click    edit-1-50
+    Take Screenshot    shortcuts-menu
     Click    edit-menu-remove
     Text Should Be    edit-ask    Remove Away goal from In-game?
     Text Should Contain    edit-ask-note    its songs stay
@@ -140,9 +135,9 @@ All Are There With Little Height, And As It Came Is One Press
     [Tags]    DC-150
     Resize Window    1366    560
     Take Screenshot    shortcuts-low
-    FOR    ${b}    IN    ovcp-stop    ovcp-stopnow    ovcp-handover    ovcp-pad-1-50
+    FOR    ${b}    IN    ovcp-cut    ovcp-crossfade    ovcp-beat    ovcp-pad-1-50
         ${h}=    Get Property    ${b}    height
-        Should Be True    ${h} >= 38
+        Should Be True    ${h} >= 32
     END
     Resize Window    1366    768
     Click    ingame-edit
@@ -150,4 +145,4 @@ All Are There With Little Height, And As It Came Is One Press
     Click    edit-done
     Should Not Be Visible    ovcp-pad-s1
     Item Property Should Be    ovcp-pad-1-60    x    0
-    Should Be Visible    ovcp-handover
+    Should Be Visible    ovcp-beat

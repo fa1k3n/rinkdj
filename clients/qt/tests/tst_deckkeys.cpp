@@ -120,34 +120,30 @@ private slots:
         QVERIFY(Fns.contains("alert") && !standard(8, 4).contains("alert"));
     }
 
-    /// SD-29: the Hand over key: to which lane and how; gray without a hand-over. On the XL it is where no key was.
-    void theHandOverKey() {
-        Fixture f;
-        State s = f.state();
-        View v{&s, true, 20, false, {"hand-over"}};
-        QVERIFY(faces(v)[0].gray);
-        QCOMPARE(faces(v)[0].label, QString("Hand over"));
-        QCOMPARE(faces(v)[0].sub, QString("Nothing plays"));
-        QCOMPARE(action(v, 0), QStringList());
-        f.set(1, "60", "foreground", song("goals/rock-the-rink", 5000, 95000));
-        f.set(1, "20", "background", QJsonObject{{"clip", "pause/organ"}});
-        s = f.state();
-        QVERIFY(faces(v)[0].gray);
-        QCOMPARE(faces(v)[0].sub, QString("Not set"));
-        f.set(1, "60", "then", QJsonObject{{"lane", "1-20"}, {"beat", 8}});
-        f.set(1, "60", "match", "ON");
-        s = f.state();
-        QVERIFY(!faces(v)[0].gray);
-        QCOMPARE(faces(v)[0].sub, QString("Beat · Break music"));
-        QCOMPARE(faces(v)[0].icon, QString("beat"));
-        QCOMPARE(action(v, 0), now({"PLAY 1-60 THEN"}));
-        f.set(1, "60", "match", "TEMPO");
-        s = f.state();
-        QCOMPARE(faces(v)[0].sub, QString("Fade · Break music"));
-        QCOMPARE(faces(v)[0].icon, QString("handover"));
-        QCOMPARE(standard(8, 4)[14].fn, QString("hand-over"));
-        QCOMPARE(standard(8, 4)[15].fn, QString("stop-now"));
-        QVERIFY(!standard(5, 3).contains("hand-over"));
+    /// SD-29: the transitions: the symbol alone, the armed one lit; the one in turn shows what is armed and arms the next.
+    void theTransitionKeys() {
+        const State s = Fixture().state();
+        View v{&s, true, 20, false, {"arm-cut", "arm-crossfade", "arm-beat", "arm-next"}};
+        const auto lit = [&] { QStringList l; for (const Face &f : faces(v)) l << (f.lit ? f.icon : QString()); return l; };
+        QCOMPARE(lit(), QStringList({"tcut", "", "", "tcut"})); // as a server without it plays
+        QCOMPARE(action(v, 1), QStringList{"TRANSITION ARM CROSSFADE 4000"});
+        QCOMPARE(action(v, 2), QStringList{"TRANSITION ARM BEAT 8"});
+        QCOMPARE(action(v, 3), QStringList{"TRANSITION ARM CROSSFADE 4000"});
+        v.transition = {{"kind", "beat"}, {"beats", 8}};
+        QCOMPARE(lit(), QStringList({"", "", "tbeat", "tbeat"}));
+        QCOMPARE(action(v, 3), QStringList{"TRANSITION ARM CUT"});
+        QVERIFY(faces(v)[0].label.isEmpty());
+        // where they come: the XL's lowest row; smaller decks keep their keys
+        const Bindings xl = standard(8, 4);
+        QCOMPARE(xl[24].fn, QString("arm-cut"));
+        QCOMPARE(xl[25].fn, QString("arm-crossfade"));
+        QCOMPARE(xl[26].fn, QString("arm-beat"));
+        QCOMPARE(xl[14].fn, QString());
+        QCOMPARE(xl[15].fn, QString("stop-now"));
+        for (const Binding &b : standard(5, 3))
+            QVERIFY(!b.fn.startsWith("arm-"));
+        // a key that was Hand over
+        QCOMPARE(Binding::from({{"fn", "hand-over"}}).fn, QString("arm-next"));
     }
 
     /// SD-03, SD-13, SD-18: the lanes on the pad keys, group by group, the highest layer first (#264: sound effects as any other).

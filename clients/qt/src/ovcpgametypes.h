@@ -67,7 +67,7 @@ public:
     bool busy() const { return m_busy; }
     bool editing() const { return !m_draft.isEmpty(); }
     QVariantList blocks() const;
-    int blockRows() const { return Shortcuts::rows(m_draft); }
+    int blockRows() const { return Shortcuts::rows(m_draft) / 2; }
     bool blockRoom() const;
     /// The Stream Decks' keys are part of a preset: the first deck's as "deck", and those of the others by their serial numbers,
     /// as "decks".
@@ -131,17 +131,15 @@ public:
     Q_INVOKABLE void edit();
     /// Ends it: keeps what was changed, until the game type is saved, or forgets it.
     Q_INVOKABLE void editDone(bool keepIt);
-    /// As the game type came: a shortcut for each lane, and the four buttons.
+    /// As the game type came: a shortcut for each lane, Announce, and the three transitions. Places are in cells here.
     Q_INVOKABLE void asItCame();
-    Q_INVOKABLE void moveBlock(const QString &id, int x, int y);
+    Q_INVOKABLE void moveBlock(const QString &id, double x, double y);
     /// Where it would be if it were let go there.
-    Q_INVOKABLE QRect blockMovedTo(const QString &id, int x, int y) const;
+    Q_INVOKABLE QRectF blockMovedTo(const QString &id, double x, double y) const;
     Q_INVOKABLE void sizeBlock(const QString &id, const QString &size);
     /// `is`: {name, icon, color, size, actions}, as in `blocks`; an empty `id`: a new one. Empty: done, else why not.
     Q_INVOKABLE QString setBlock(const QString &id, const QVariantMap &is);
     Q_INVOKABLE void copyBlock(const QString &id);
-    /// The last one that cuts all sound stays: false.
-    Q_INVOKABLE bool mayRemoveBlock(const QString &id) const { return Shortcuts::mayRemove(m_draft, id); }
     Q_INVOKABLE void removeBlock(const QString &id);
 
 signals:

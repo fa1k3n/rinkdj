@@ -8,6 +8,7 @@ OvcpPress {
     required property string sid
     required property string kind
     required property var more
+    required property string how // a press goes over from what plays with a crossfade, or on the beat (#419)
     required property string addr
     required property string name
     required property string st
@@ -100,7 +101,7 @@ OvcpPress {
         objectName: "ovcp-pad-mix-" + pad.addr
         property int count: pad.mix.length
         visible: count > 0 && AppSettings.covers
-        anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 9
+        anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 9; anchors.rightMargin: pad.how ? 52 : 9
         readonly property int side: pad.roomy ? 46 : 30
         spacing: -side * .4
         Repeater {
@@ -119,8 +120,10 @@ OvcpPress {
     Row {
         objectName: "ovcp-pad-more-" + pad.sid
         property int count: pad.more.length
-        visible: count > 0 && !inside.low
+        visible: (count > 0 || pad.how !== "") && !inside.low
         z: 9; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 8; spacing: 5
+        Rectangle { objectName: "ovcp-pad-how-" + pad.sid; property string text: pad.how; visible: pad.how !== ""; width: 36; height: 28; radius: 7; color: Qt.alpha(OvcpLook.panel, .95); border.width: 1; border.color: OvcpLook.text
+            OvcpIcon { anchors.centerIn: parent; name: pad.how === "beat" ? "tbeat" : "tfade"; size: 19; color: OvcpLook.text } }
         Repeater { model: pad.more
             Rectangle { required property var modelData; width: 28; height: 28; radius: 7; color: Qt.alpha(OvcpLook.panel, .9)
                 OvcpIcon { anchors.centerIn: parent; name: parent.modelData.icon; size: 17; color: OvcpLook.tok(parent.modelData.color) } } }

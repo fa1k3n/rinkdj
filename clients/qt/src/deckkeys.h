@@ -142,7 +142,7 @@ const QList<Model> &models();
 const Model &model(const QString &id);
 /// What a key can do, by name; "" is nothing. "pad": the lane pads, in order; "commands": OVCP lines of one's own.
 inline const QStringList Fns{"",         "pad",       "stop-music", "stop-now", "pause",
-                             "announce", "now-lane", "now-title", "now-left",   "commands", "headphones", "hand-over", "alert"};
+                             "announce", "now-lane", "now-title", "now-left",   "commands", "headphones", "arm-cut", "arm-crossfade", "arm-beat", "arm-next", "alert"};
 /// A function in words, for the editor.
 QString fnName(const QString &fn);
 
@@ -186,6 +186,8 @@ struct View {
     /// What a script tells now (#414), with the time left; and whether the key is bright at this moment of its flashing.
     QString alert = {}, alertTime = {};
     bool flash = false;
+    /// The transition that is armed (#419), as the server says it.
+    QJsonObject transition = {};
     Bindings layout() const { return keys.isEmpty() ? standard() : keys; }
     /// The function of a key ("" for none, or no such key).
     QString fn(int key) const { return layout().value(key).fn; }

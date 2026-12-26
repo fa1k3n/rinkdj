@@ -226,10 +226,12 @@ private slots:
         deck->setEnabled(true);
         const auto free = [&](int row) { return deck->meterRows().value(row - 1).toMap()["free"].toBool(); };
         QCOMPARE(deck->meterRows().size(), 4);
-        QVERIFY(!free(1) && !free(2) && free(3) && free(4));
+        QVERIFY(!free(1) && !free(2) && free(3) && !free(4)); // the transitions are on the lowest (#419)
+        QCOMPARE(face(24).icon, QString("tcut"));
         QVERIFY(!fake->commands().contains("SUBSCRIBE SPECTRUM"));
         settings->setMeter(4);
         QVERIFY(gotCommand("SUBSCRIBE SPECTRUM"));
+        QVERIFY(free(4)); // but a meter that is there already stays
         QCOMPARE(face(24).fill, 0);
         fake->push("SPECTRUM", R"({"channel":1,"bands":[],"lufs":-14.0,"peak":-9.0})");
         QTRY_COMPARE(face(24).fill, Deck::MeterSteps);

@@ -35,6 +35,10 @@ var paths = {
     // one lane going over to another, and on the beat (#220)
     arrow: "M4 12h15M13 6l6 6-6 6",
     handover: "M3 17c6 0 6-9 12-9h5M17 5l3 3-3 3M3 8c3 0 4.500 1.500 5.500 3",
+    // the transitions (#419)
+    tcut: "M3 17h9V7h9",
+    tfade: "M3 7c9 0 9 10 18 10M3 17c9 0 9-10 18-10",
+    tbeat: "M2.500 12h4l2.500-6 4 12 2.800-8 1.400 2h4.300",
     beat: "M4 9v6M8 5v14M12 9v6M16 5v14M20 9v6",
     shuffle: "M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4M18 4l3 3-3 3M18 14l3 3-3 3",
     loop: "M20 11a8 8 0 0 0-14.3-4.6L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.6L20 16M20 20v-4h-4",

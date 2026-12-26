@@ -16,7 +16,8 @@ use crate::game::{Format, Game};
 use crate::gametype;
 use crate::grid::Grid;
 use crate::line::{
-    self, Addr, AutomationOp, Command, GameTypeOp, LaneOp, NetworkOp, PairWith, Refusal, ServiceOp, SessionOp, StreamingOp, Then, Topic, VenueOp,
+    self, Addr, AutomationOp, Command, GameTypeOp, LaneOp, NetworkOp, PairWith, Refusal, ServiceOp, SessionOp, StreamingOp, Then, Topic, Uses,
+    VenueOp,
 };
 use crate::ovr;
 use crate::pair::{Access, Pairing};
@@ -806,7 +807,11 @@ impl Hub {
 
     /// Run a command; no lines when it waits for Spotify.
     #[allow(clippy::too_many_arguments)]
-    fn run(&mut self, id: Id, req: &Option<String>, name: &str, cmd: Command, now: u64, fx: &mut Fx, out: &mut Out) -> Vec<String> {
+    fn run(&mut self, id: Id, req: &Option<String>, name: &str, mut cmd: Command, now: u64, fx: &mut Fx, out: &mut Out) -> Vec<String> {
+        // A press on a screen or a deck uses the armed transition; a script only when it asks (#419).
+        if let Command::Play { clip: None, mix: None, transition: t @ None, .. } = &mut cmd {
+            *t = (id != NOBODY).then_some(Uses::Armed);
+        }
         let ok = |code: u16| format!("{code} {name} OK");
         // The headphones: what cannot be heard there is refused, with the reason, and never goes to the arena instead (#215).
         if let Some(why) = self.core.pfl_silent().filter(|_| cmd.listens() || cmd.pfl() && self.core.player().is_none()) {
@@ -1110,6 +1115,9 @@ impl Hub {
             cmd => match self.core.apply(&cmd, now) {
                 Ok((reply, f)) => {
                     *fx = f;
+                    if matches!(cmd, Command::Transition(Some(_))) && fx.events.iter().any(|e| e.name == "TRANSITION") {
+                        self.happen("transition_armed", automation::in_seconds(self.core.transition.json()));
+                    }
                     if let Command::Lane(LaneOp::Remove(a)) = &cmd {
                         self.happened.push_back((REMOVED, a.to_string().into(), Led::new()));
                     }
@@ -1306,7 +1314,8 @@ impl Hub {
         match op {
             GameTypeOp::Get(name) => {
                 let name = name.or_else(|| self.session.clone()).unwrap_or_default();
-                let gt = gametype::GameType { automation: self.automation.saved(), ..gametype::from_core(&self.core, &name) };
+                let game = Some(&self.game.format).filter(|f| **f != Format::default()).cloned();
+                let gt = gametype::GameType { automation: self.automation.saved(), game, ..gametype::from_core(&self.core, &name) };
                 Ok(gametype::to_json(&gt))
             }
             GameTypeOp::Sport(sport) => {
@@ -1320,7 +1329,13 @@ impl Hub {
             GameTypeOp::Check(json) => gametype::check(&self.core, &gametype::parse(&json).map_err(bad)?.follow(&self.core), spotify_on),
             GameTypeOp::Load(json) => {
                 let gt = gametype::parse(&json).map_err(bad)?.follow(&self.core);
+                let before = self.core.sport.clone();
                 let loaded = gametype::load(&mut self.core, &gt, spotify_on)?;
+                // Of another sport, without a format of its own: not that of the sport before.
+                let other = before.is_some() && gt.sport.is_some() && before != gt.sport;
+                if let Some(f) = gt.game.clone().or_else(|| other.then(Format::default)).filter(|f| *f != self.game.format) {
+                    fx.events.extend(self.game.play_as(f));
+                }
                 fx.audio.extend(loaded.audio);
                 if !loaded.marked.is_empty() {
                     let Value::Object(body) = json!({"added": loaded.marked, "removed": [], "renamed": []}) else { unreachable!() };
@@ -1591,7 +1606,7 @@ impl Hub {
             })
             .collect();
         json!({
-            "wall": wall, "start": start, "penalties": penalties, "intermission": self.game.format.intermission, "periods": self.game.format.periods,
+            "wall": wall, "start": start, "penalties": penalties, "intermission": self.game.format.intermission, "periods": self.game.format.periods, "sport": self.core.sport, "transition": automation::in_seconds(self.core.transition.json()),
             "lanes": lanes, "score": {"home": t.score.0, "away": t.score.1}, "period": t.period,
             "overtime": t.period > self.game.format.periods, "clock": t.clock, "left": t.left(&self.game.format), "running": t.running, "final": t.final_,
             "home": g["home"]["name"], "away": g["away"]["name"],
@@ -3326,6 +3341,27 @@ mod tests {
         assert_eq!(says(10), "10:05 35910.5");
         // tomorrow it is not today's game
         assert_eq!(says(2_000), "nil 35910.5");
+    }
+
+    /// Requirements: RP-201, RP-202 (#419).
+    #[test]
+    fn a_script_arms_a_transition_and_hears_it_and_its_own_songs_do_not_use_it() {
+        let run = r#"ovdj.on("transition_armed", function(e) ovdj.log(e.kind, e.length) end)
+            ovdj.on("pressed", function(e) if e.lane == "1-20" then ovdj.arm{kind = "crossfade", length = 2.5}; 
+                ovdj.log("now", ovdj.transition().length)
+                ovdj.after(5000, function() ovdj.play("1-60") end) end end)"#;
+        let (mut h, id) = automated(&[run]);
+        for l in ["LOADBG 1-20 pause/p", "LOADBG 1-60 goals/a", "PLAY 1-20"] {
+            h.line(id, l, 0);
+        }
+        let all = logged(&h).join("; ");
+        assert!(all.contains("crossfade 2.5") && all.contains("now 2.5"), "{all}");
+        let fade = |o: &Out| o.audio.iter().find_map(|a| if let Audio::Start { fade_in, .. } = a { Some(*fade_in) } else { None });
+        // its own play is a cut, a press uses what is armed
+        assert_eq!(fade(&h.tick(5_000)), Some(0));
+        h.line(id, "STOP 1-60", 6_000);
+        h.line(id, "LOADBG 1-60 goals/a", 6_000);
+        assert_eq!(fade(&h.line(id, "PLAY 1-60", 10_000)), Some(2_500));
     }
 
     /// Requirements: RP-159.

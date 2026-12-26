@@ -15,17 +15,18 @@ Item {
     onWidthChanged: if (visible) place()
     onHeightChanged: if (visible) place()
 
-    // what the page under it can press now: Announce, Stop music, Stop now and the shortcuts (docs/gui-guide.md, 5)
+    // what the page under it can press now: Announce and the shortcuts (docs/gui-guide.md, 5)
     function live() {
         const all = [], look = it => { for (const c of it.children) if (c !== ask && c.visible && c.enabled) { if (c.live === true) all.push(c); look(c) } }
         if (parent) look(parent)
         return all
     }
     function liveAt(x, y) { return live().some(c => c.contains(c.mapFromItem(ask, x, y))) }
-    // the card leaves those three free, where there is room: in the middle, else to one side, else narrower
+    // the card leaves Announce, and a stop that was put there, free, where there is room: in the middle, else to one side, else narrower
     property rect at: Qt.rect(0, 0, 100, 100)
     function place() {
         const keep = live().filter(c => ["announce", "stop", "stopnow"].includes(c.kind)).map(c => c.mapToItem(ask, 0, 0, c.width, c.height))
+        keep.push(Qt.rect(0, height - 84, width, 84)) // the bar with Pause and the stops, which lies above this (#419)
         const free = (x, y, w, h) => !keep.some(k => x < k.x + k.width + 8 && k.x < x + w + 8 && y < k.y + k.height + 8 && k.y < y + h + 8)
         const most = Math.min(width - 80, 5 * 158 + 42), rows = Math.ceil(players.length / 5), high = Math.min(height - 80, 72 + rows * 94 + 10)
         for (const h of high > 260 ? [high, Math.max(260, high * .7), 260] : [high])

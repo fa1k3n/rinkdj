@@ -1007,7 +1007,16 @@ mod tests {
         c.apply(&load(60, "goals/a", Some(24_000)), 0).unwrap();
         c.apply(&load(60, "goals/b", None), 0).unwrap();
         c.apply(
-            &Command::Play { addr: at(20), clip: Some("pause/p".into()), seek: Some(5_000), mix: None, preview: false, once: false, shape: None },
+            &Command::Play {
+                addr: at(20),
+                clip: Some("pause/p".into()),
+                seek: Some(5_000),
+                mix: None,
+                preview: false,
+                once: false,
+                shape: None,
+                transition: None,
+            },
             0,
         )
         .unwrap();

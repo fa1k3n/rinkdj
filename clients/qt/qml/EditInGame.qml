@@ -12,14 +12,14 @@ Item {
     signal dialog(string id)
     signal go(string view)
     readonly property var blocks: GameTypes.blocks
-    readonly property var says: ({ announce: qsTr("Announce"), handover: qsTr("Hand over"), stop: qsTr("Stop music"), stopnow: qsTr("Stop now") })
+    readonly property var says: ({ announce: qsTr("Announce"), stop: qsTr("Stop music"), stopnow: qsTr("Stop now") })
     function laneName(addr) { const l = OvcpViews.lanes.find(x => x.addr === addr); return l ? l.name : "" }
     function autoName(id) { const a = Automations.instances.find(x => String(x.id) === String(id)); return a ? a.title : qsTr("one that is gone") }
     function does(a) {
         return a.kind === "play" ? qsTr("Plays %1").arg(laneName(a.arg)) : a.kind === "run" ? qsTr("Runs %1").arg(autoName(a.arg))
-             : a.kind === "announce" ? (a.arg === "hold" ? qsTr("Announce, while held") : qsTr("Announce, on and off")) : a.kind === "handover" ? qsTr("Hands over") : a.kind === "stop" ? qsTr("Stops the music") : qsTr("Cuts all sound")
+             : a.kind === "announce" ? (a.arg === "hold" ? qsTr("Announce, while held") : qsTr("Announce, on and off")) : a.kind === "arm" ? qsTr("Arms %1").arg(OvcpLook.transition(a.arg)) : a.kind === "stop" ? qsTr("Stops the music") : qsTr("Cuts all sound")
     }
-    function called(b) { return b.name || says[b.actions[0].kind] || (b.actions[0].kind === "run" ? autoName(b.actions[0].arg) : "") }
+    function called(b) { return b.name || (b.actions[0].kind === "arm" ? OvcpLook.transition(b.actions[0].arg) : "") || says[b.actions[0].kind] || (b.actions[0].kind === "run" ? autoName(b.actions[0].arg) : "") }
     property string menuOf: ""
     readonly property var picked: blocks.find(b => b.id === menuOf) || null
     property string going: ""
@@ -36,7 +36,7 @@ Item {
         Column {
             x: 20; width: parent.width - choices.width - 50; anchors.verticalCenter: parent.verticalCenter; spacing: 3
             Text { text: qsTr("Edit shortcuts"); color: OvcpLook.text; font.family: OvcpLook.font; font.pixelSize: 23; font.weight: Font.Bold }
-            Text { width: parent.width; wrapMode: Text.WordWrap; text: qsTr("Drag to move. S, M and L set the size. Right-click or hold a shortcut for more. Nothing plays while you edit."); color: OvcpLook.mute; font.family: OvcpLook.font; font.pixelSize: 15 }
+            Text { width: parent.width; wrapMode: Text.WordWrap; text: qsTr("Drag to move. S, M and L set the size. Right-click or hold a shortcut for more. No shortcut plays while you edit."); color: OvcpLook.mute; font.family: OvcpLook.font; font.pixelSize: 15 }
         }
         Row {
             id: choices
@@ -53,6 +53,19 @@ Item {
         readonly property int rows: GameTypes.blockRows
         readonly property real ch: (height + v.gap) / rows
         y: v.under; width: parent.width; height: parent.height - y
+        function taken(x, y, side) { return v.blocks.some(b => b.x < x + side && x < b.x + b.w && b.y < y + side && y < b.y + b.h) }
+        // beside an XS: the free quarters of its cell
+        Repeater {
+            model: 24 * floor.rows
+            Rectangle {
+                required property int index
+                readonly property real c: index % 12 / 2
+                readonly property real r: Math.floor(index / 12) / 2
+                visible: !floor.taken(c, r, .5) && floor.taken(Math.floor(c), Math.floor(r), 1)
+                x: c * floor.cw; y: r * floor.ch; width: floor.cw / 2 - v.gap; height: floor.ch / 2 - v.gap
+                radius: 11; color: "transparent"; border.width: 1.5; border.color: OvcpLook.line; opacity: .6
+            }
+        }
         // the free cells; the first one adds
         Repeater {
             model: 6 * floor.rows
@@ -60,8 +73,8 @@ Item {
                 required property int index
                 readonly property int c: index % 6
                 readonly property int r: Math.floor(index / 6)
-                readonly property bool free: !v.blocks.some(b => c >= b.x && c < b.x + b.w && r >= b.y && r < b.y + b.h)
-                readonly property bool adds: { if (!free) return false; for (let i = 0; i < index; ++i) { const x = i % 6, y = Math.floor(i / 6); if (!v.blocks.some(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h)) return false } return true }
+                readonly property bool free: !floor.taken(c, r, 1)
+                readonly property bool adds: { if (!free) return false; for (let i = 0; i < index; ++i) if (!floor.taken(i % 6, Math.floor(i / 6), 1)) return false; return true }
                 objectName: adds ? "edit-add" : ""
                 visible: free
                 x: c * floor.cw; y: r * floor.ch; width: v.cellW; height: floor.ch - v.gap
@@ -80,11 +93,12 @@ Item {
                 id: b
                 required property int index
                 readonly property var is: v.blocks[index] || ({ id: "", x: 0, y: 0, w: 1, h: 1, size: "S", sizes: {}, actions: [{ kind: "stop", arg: "" }], icon: "", color: "" })
+                readonly property bool mini: is.size === "XS"
                 readonly property bool cuts: is.actions.some(a => a.kind === "stopnow")
                 property real dx: 0
                 property real dy: 0
                 readonly property bool held: hand.drag
-                readonly property rect to: held ? GameTypes.blockMovedTo(is.id, Math.round(is.x + dx / floor.cw), Math.round(is.y + dy / floor.ch)) : Qt.rect(is.x, is.y, is.w, is.h)
+                readonly property rect to: held ? GameTypes.blockMovedTo(is.id, is.x + dx / floor.cw, is.y + dy / floor.ch) : Qt.rect(is.x, is.y, is.w, is.h)
                 z: held ? 5 : 1
                 Rectangle { // where it goes
                     visible: b.held
@@ -97,8 +111,10 @@ Item {
                     x: b.is.x * floor.cw + b.dx; y: b.is.y * floor.ch + b.dy; width: b.is.w * floor.cw - v.gap; height: b.is.h * floor.ch - v.gap
                     radius: 13; opacity: b.held ? .92 : 1; color: b.is.actions[0].kind === "announce" ? OvcpLook.annBottom : Qt.alpha(OvcpLook.panel, 1)
                     border.width: 1.5; border.color: b.held || v.menuOf === b.is.id || b.is.actions[0].kind === "announce" ? OvcpLook.acc : b.cuts ? OvcpLook.danger : OvcpLook.line
-                    OvcpIcon { x: 13; y: 13; name: b.is.icon; size: 24; color: b.cuts ? OvcpLook.stopnow : OvcpLook.tok(b.is.color) }
+                    OvcpIcon { x: b.mini ? (parent.width - width) / 2 : 13; y: b.mini ? (parent.height - height) / 2 : 13; name: b.is.icon; size: b.mini ? 34 : 24; color: b.mini && !b.is.ownColor ? OvcpLook.text : b.cuts ? OvcpLook.stopnow : OvcpLook.tok(b.is.color) }
+                    Text { visible: b.mini; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 5; text: "XS"; color: OvcpLook.mute; font.family: OvcpLook.font; font.pixelSize: 10; font.weight: Font.Bold }
                     Column {
+                        visible: !b.mini
                         x: 13; width: parent.width - 24; anchors.bottom: parent.bottom; anchors.bottomMargin: 10; spacing: 2
                         Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: v.called(b.is); color: b.cuts ? OvcpLook.stopnow : OvcpLook.text; font.family: OvcpLook.font; font.pixelSize: 20; font.weight: Font.Bold }
                         Text { objectName: "edit-" + b.is.id + "-does"; width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: b.is.actions.map(v.does).join(" · "); color: OvcpLook.mute; font.family: OvcpLook.font; font.pixelSize: 13 }
@@ -112,11 +128,11 @@ Item {
                         onPositionChanged: m => { if (!drag) return; const p = mapToItem(floor, m.x, m.y); b.dx = p.x - from.x; b.dy = p.y - from.y }
                         onPressAndHold: m => { if (m.button === Qt.LeftButton && Math.abs(b.dx) + Math.abs(b.dy) < 8) { drag = false; b.dx = 0; b.dy = 0; v.menuOf = b.is.id } }
                         onCanceled: { drag = false; b.dx = 0; b.dy = 0 }
-                        onReleased: { if (!drag) return; const x = Math.round(b.is.x + b.dx / floor.cw), y = Math.round(b.is.y + b.dy / floor.ch), id = b.is.id, moved = x !== b.is.x || y !== b.is.y
+                        onReleased: { if (!drag) return; const to = b.to, id = b.is.id, x = b.is.x + b.dx / floor.cw, y = b.is.y + b.dy / floor.ch, moved = to.x !== b.is.x || to.y !== b.is.y
                                       drag = false; b.dx = 0; b.dy = 0; if (moved) GameTypes.moveBlock(id, x, y) }
                         onDoubleClicked: v.dialog(b.is.id)
                     }
-                    SizeChoice { anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 8; named: "edit-" + b.is.id; size: b.is.size; can: b.is.sizes; onChosen: z => GameTypes.sizeBlock(b.is.id, z) }
+                    SizeChoice { visible: !b.mini; anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 8; named: "edit-" + b.is.id; size: b.is.size; can: b.is.sizes; onChosen: z => GameTypes.sizeBlock(b.is.id, z) }
                 }
             }
         }
@@ -155,12 +171,11 @@ Item {
         }
     }
 
-    // asked before it goes; or why it stays
+    // asked before it goes
     Item {
         id: ask
         visible: !!v.leaving
         anchors.fill: parent; z: 60
-        readonly property bool stays: visible && !GameTypes.mayRemoveBlock(v.going)
         readonly property string lane: v.leaving ? v.laneName(v.leaving.lane) : ""
         Rectangle { anchors.fill: parent; anchors.margins: -6; color: OvcpLook.bg; opacity: .6 }
         MouseArea { anchors.fill: parent; hoverEnabled: true; onClicked: v.going = ""; onWheel: w => w.accepted = true }
@@ -169,13 +184,12 @@ Item {
             MouseArea { anchors.fill: parent }
             Column { id: askCol; x: 20; y: 20; width: parent.width - 40; spacing: 14
                 Txt { objectName: "edit-ask"; width: parent.width; px: 21; font.weight: Font.Bold; color: Rink.strong
-                      text: ask.stays ? qsTr("Stop now stays in In-game") : qsTr("Remove %1 from In-game?").arg(v.leaving ? v.called(v.leaving) : "") }
+                      text: qsTr("Remove %1 from In-game?").arg(v.leaving ? v.called(v.leaving) : "") }
                 Txt { objectName: "edit-ask-note"; width: parent.width; wrapMode: Text.WordWrap; elide: Text.ElideNone; px: 16; color: Rink.ink
-                      text: ask.stays ? qsTr("There must always be a way to cut all sound at once. You can move it and change its size.")
-                          : ask.lane ? qsTr("Only the button goes. The lane %1 and its songs stay in the Set list, and automations can still play it.").arg(ask.lane) : qsTr("Only the button goes. Add shortcut puts one there again.") }
+                      text: ask.lane ? qsTr("Only the button goes. The lane %1 and its songs stay in the Set list, and automations can still play it.").arg(ask.lane) : qsTr("Only the button goes. Add shortcut puts one there again.") }
                 Row { anchors.right: parent.right; spacing: 10
-                    Btn { objectName: "edit-ask-no"; kind: ask.stays ? "acc" : ""; text: ask.stays ? qsTr("OK") : qsTr("Cancel"); onClicked: v.going = "" }
-                    Btn { objectName: "edit-ask-yes"; visible: !ask.stays; kind: "red"; text: qsTr("Remove"); onClicked: { GameTypes.removeBlock(v.going); v.going = "" } } } }
+                    Btn { objectName: "edit-ask-no"; text: qsTr("Cancel"); onClicked: v.going = "" }
+                    Btn { objectName: "edit-ask-yes"; kind: "red"; text: qsTr("Remove"); onClicked: { GameTypes.removeBlock(v.going); v.going = "" } } } }
         }
     }
 }

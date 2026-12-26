@@ -40,8 +40,8 @@ static QString hhmm(qint64 ms) { return QDateTime::fromMSecsSinceEpoch(ms).toStr
 
 OvcpGame::OvcpGame(OvcpClient *client, QObject *parent)
     : QObject(parent), m_client(client), m_store(QSettings::IniFormat, QSettings::UserScope, "ovdj-desktop", "desktop"),
-      m_pads("key", {"sid", "kind", "arg", "more", "col", "row", "across", "down", "addr", "name", "st", "label", "gone", "song", "title", "played", "icon", "color", "then", "thenIcon", "thenColor", "beat", "next"}),
-      m_buttons("key", {"sid", "kind", "arg", "more", "col", "row", "across", "down", "name", "icon", "color"}),
+      m_pads("key", {"sid", "kind", "arg", "more", "col", "row", "across", "down", "addr", "name", "st", "label", "gone", "song", "title", "played", "icon", "color", "then", "thenIcon", "thenColor", "beat", "next", "how"}),
+      m_buttons("key", {"sid", "kind", "arg", "more", "col", "row", "across", "down", "name", "icon", "color", "small", "below", "lit"}),
       m_events("key", {"eid", "clock", "type", "team", "who", "more", "tag", "change", "read", "next"}),
       m_lineup("key", {"kind", "label", "number", "name", "pos", "read", "next", "col"}) {
     m_duckPct = m_store.value("ingame/duck", 20).toInt();
@@ -217,8 +217,8 @@ void OvcpGame::press(const QString &id) {
         } else if (a.kind == "announce") {
             if (m_held != id && !talkReady() && a.arg != "hold")
                 announcePress();
-        } else if (a.kind == "handover") {
-            handOver();
+        } else if (a.kind == "arm") {
+            arm(a.arg, key);
         } else if (a.kind == "stop") {
             stopMusic();
         } else if (a.kind == "stopnow") {
@@ -422,14 +422,17 @@ void OvcpGame::stopMusic() {
         act(c, tr("Stop music"), markOf("stop", c));
 }
 
-QVariantMap OvcpGame::handover() const {
-    const HandOver h = handsOver(m_channels);
-    return {{"can", h.can}, {"says", h.says}, {"onBeat", h.onBeat}, {"to", h.name}, {"icon", h.icon}, {"color", h.color}, {"how", h.how}, {"cmd", h.can ? "PLAY " + h.addr + " THEN" : QString()}};
-}
+void OvcpGame::arm(const QString &how, const QString &key) { act(armCommand(how, m_transition), tr("Transition"), key); }
 
-void OvcpGame::handOver() {
-    if (const QString c = handover().value("cmd").toString(); !c.isEmpty())
-        act(c, tr("Hand over"), "handover");
+bool OvcpGame::armed(const QString &how) const {
+    const QString kind = m_transition.value("kind").toString("cut");
+    if (how.section(' ', 0, 0) != kind || kind == "cut")
+        return how == kind;
+    const QString is = kind + " " + QString::number(m_transition.value(kind == "beat" ? "beats" : "length").toInt());
+    if (how == is)
+        return true;
+    const Shortcuts::List all = shortcutList();
+    return std::none_of(all.begin(), all.end(), [&](const auto &s) { return s.actions.contains(Shortcuts::Action{"arm", is}); });
 }
 
 bool OvcpGame::canHandOver(const QString &addr) const {
@@ -966,6 +969,8 @@ void OvcpGame::applyState(const QJsonObject &st) {
         m_points = st.value("points").toObject();
     if (st.contains("points")) // the whole state: without a sport, there is none
         m_sport = st.value("sport").toString();
+    if (st.contains("transition"))
+        m_transition = st.value("transition").toObject();
     if (st.contains("gains"))
         m_gains = st.value("gains").toObject();
     if (st.contains("sponsors"))
@@ -1146,6 +1151,11 @@ void OvcpGame::onEvent(const QString &name, const QJsonObject &b) {
     if (name == "GAMETYPE") { // the sport was chosen (#441)
         m_sport = b.value("sport").toString();
         emit changed();
+        return;
+    }
+    if (name == "TRANSITION") { // another is armed, or other shortcuts would meet the beat (#419)
+        m_transition = b;
+        rebuild();
         return;
     }
     if (name == "HUSH") { // what still fades is silent sooner than it said (#280)
@@ -1494,23 +1504,35 @@ QString OvcpGame::automationName(const QString &id) const {
     return m_automations ? m_automations(id.toInt()) : QString();
 }
 
+/// How a press of this lane would go over from what is heard on its bus now: "crossfade", "beat", or empty for a cut.
+QString OvcpGame::howOver(const QString &addr) const {
+    const QString kind = m_transition.value("kind").toString("cut"), st = laneView(lane(addr)).st;
+    if (kind == "cut" || st == "playing" || st == "empty")
+        return {};
+    const QJsonObject on = m_channels.value(addr.section('-', 0, 0)).toObject().value("layers").toObject();
+    const bool over = std::any_of(on.begin(), on.end(), [](const QJsonValue &l) {
+        const QJsonObject fg = l.toObject().value("foreground").toObject();
+        return !fg.isEmpty() && !fg.value("paused").toBool() && !fg.value("alongside").toBool();
+    });
+    if (!over)
+        return {};
+    return kind == "beat" && m_transition.value("lanes").toArray().contains(addr) ? "beat" : "crossfade";
+}
+
 void OvcpGame::buildPads() {
     QVariantList pads;
     const QList<LaneAt> all = shortcuts();
     // Space plays a cued song only when nothing sounds or is paused: that of the lane it stopped last
     const bool free = std::none_of(all.begin(), all.end(), [](const LaneAt &x) { return x.lane.value("foreground").isObject(); });
     const HandOver now = handsOver(m_channels);
-    if (m_nd.contains("handover") && m_nd["handover"].cmd != "PLAY " + now.addr + " THEN") {
-        m_nd.remove("handover");
-        emit undeliveredChanged();
-    }
     QVariantList buttons;
     const auto placed = [](QVariantMap row, const Shortcuts::Shortcut &is) {
         const QRect at = is.cells();
-        row.insert({{"sid", is.id}, {"col", at.x()}, {"row", at.y()}, {"across", at.width()}, {"down", at.height()}});
+        row.insert({{"sid", is.id}, {"col", at.x() / 2.}, {"row", at.y() / 2.}, {"across", at.width() / 2.}, {"down", at.height() / 2.}});
         return row;
     };
-    for (const Shortcuts::Shortcut &is : shortcutList()) {
+    const Shortcuts::List list = shortcutList();
+    for (const Shortcuts::Shortcut &is : list) {
         // what else it does than what it shows, as small signs
         QVariantList more;
         bool shows = false;
@@ -1520,23 +1542,33 @@ void OvcpGame::buildPads() {
                 shows = true;
                 continue;
             }
-            const auto [icon, color] = a.kind == "play" ? lookOf(lane(a.arg)) : std::pair<QString, QString>(Shortcuts::iconOf(a.kind), "text");
+            const auto [icon, color] = a.kind == "play" ? lookOf(lane(a.arg)) : std::pair<QString, QString>(Shortcuts::iconOf(a), "text");
             more << QVariantMap{{"icon", icon}, {"color", color}};
         }
         if (first.isEmpty()) {
             const Shortcuts::Action a = is.actions.value(0);
-            const QVariantMap row = placed({{"key", "pad:" + is.id}, {"kind", a.kind}, {"arg", a.arg}, {"name", is.name}, {"icon", is.icon}, {"color", is.color}, {"more", more}}, is);
-            if (a.kind != "run") {
+            QVariantMap row = placed({{"key", "pad:" + is.id}, {"kind", a.kind}, {"arg", a.arg}, {"name", is.name}, {"icon", is.icon}, {"color", is.color}, {"more", more}, {"small", is.size == 'X'}, {"below", Shortcuts::freeBelow(list, is)}, {"lit", false}}, is);
+            if (a.kind != "run" || is.size == 'X') {
+                if (a.kind == "arm") {
+                    // the one in turn shows what is armed
+                    row["lit"] = a.arg == "next" || armed(a.arg);
+                    if (is.icon.isEmpty())
+                        row["icon"] = Shortcuts::iconOf({"arm", a.arg == "next" ? m_transition.value("kind").toString("cut") : a.arg});
+                } else if (is.icon.isEmpty() && a.kind == "run") {
+                    row["icon"] = Shortcuts::iconOf(a);
+                }
+                if (is.name.isEmpty() && a.kind == "run")
+                    row["name"] = automationName(a.arg);
                 buttons << row;
                 continue;
             }
             QVariantMap run = row;
-            const QVariantMap none{{"addr", ""}, {"st", "run"}, {"then", ""}, {"thenIcon", ""}, {"thenColor", ""}, {"beat", false}, {"next", false}, {"label", tr("Automation").toUpper()}, {"gone", false}, {"song", ""}, {"title", automationName(a.arg)}, {"played", false}};
+            const QVariantMap none{{"addr", ""}, {"st", "run"}, {"then", ""}, {"thenIcon", ""}, {"thenColor", ""}, {"beat", false}, {"next", false}, {"label", tr("Automation").toUpper()}, {"gone", false}, {"song", ""}, {"title", automationName(a.arg)}, {"played", false}, {"how", ""}};
             run.insert(none);
             if (is.name.isEmpty())
                 run["name"] = automationName(a.arg);
             if (is.icon.isEmpty())
-                run["icon"] = Shortcuts::iconOf("run");
+                run["icon"] = Shortcuts::iconOf(a);
             if (is.color.isEmpty())
                 run["color"] = "acc";
             pads << run;
@@ -1558,7 +1590,7 @@ void OvcpGame::buildPads() {
         const HandOver over = handOverOf(x.addr, m_channels);
         // the lane the song that plays goes over to: made ready, not heard yet
         const bool next = now.can && now.to == x.addr && shown.st != "playing";
-        pads << placed({{"key", "pad:" + is.id}, {"kind", "play"}, {"arg", first}, {"more", more}, {"addr", x.addr}, {"name", is.name.isEmpty() ? x.lane.value("name").toString(tr("Pad")) : is.name}, {"st", shown.st},
+        pads << placed({{"key", "pad:" + is.id}, {"kind", "play"}, {"arg", first}, {"more", more}, {"how", howOver(x.addr)}, {"addr", x.addr}, {"name", is.name.isEmpty() ? x.lane.value("name").toString(tr("Pad")) : is.name}, {"st", shown.st},
                             {"then", over.name}, {"thenIcon", over.icon}, {"thenColor", over.color}, {"beat", over.onBeat}, {"next", next}, {"label", (next && !shown.gone ? tr("Next") : shown.label).toUpper()}, {"gone", shown.gone}, {"song", shown.clip}, {"title", shown.clip.isEmpty() ? tr("Nothing cued") : titleOf(shown.clip)},
                             {"played", shown.st == "cued" && played(x.lane, shown.clip)}, {"icon", icon}, {"color", color}}, is);
         // a pad marked "not delivered" whose tap would now send something else: its state changed, the mark goes
@@ -1585,6 +1617,12 @@ void OvcpGame::buildNow() {
             top = &x;
     if (!top) {
         m_now = {{"has", false}, {"title", tr("Nothing playing")}, {"clip", ""}};
+        // what still fades out is heard yet: the bar at the bottom stays until it is silent (#419)
+        for (const LaneAt &x : all)
+            if (const QString clip = leaving(x.addr); !clip.isEmpty()) {
+                m_now.insert({{"heard", true}, {"goes", titleOf(clip)}, {"goesClip", clip}, {"goesLane", x.lane.value("name").toString()}});
+                break;
+            }
         return;
     }
     const QJsonObject fg = top->lane.value("foreground").toObject();
@@ -1595,6 +1633,10 @@ void OvcpGame::buildNow() {
     const qint64 len = mix.length;
     const bool paused = fg.value("paused").toBool();
     m_now = {{"has", true},
+             {"heard", true},
+             {"name", top->lane.value("name").toString()},
+             {"left", mmss(std::max<qint64>(0, len - pos))},
+             {"color", lookOf(top->lane).second},
              {"title", titleOf(clip)},
              {"clip", clip},
              {"addr", top->addr},
@@ -1616,7 +1658,7 @@ void OvcpGame::buildScore() {
     const bool final_ = m.value("final").toBool();
     const bool started = (per.isDouble() && per.toInt() > 0) || per.isString();
     const bool pre = !final_ && !started && m.value("clock").toString().isEmpty() && st >= 0;
-    const QString perTxt = final_ ? tr("Final") : per.toString() == "OT" ? tr("Overtime") : started ? tr("Period %1").arg(per.toInt()) : tr("Not started");
+    const QString perTxt = final_ ? tr("Final") : per.toString() == "OT" ? tr("Overtime") : started ? (m_sport == "handball" ? tr("Half %1") : m_sport == "basketball" ? tr("Quarter %1") : tr("Period %1")).arg(per.toInt()) : tr("Not started");
     // running penalties, counted down here between updates
     const bool stands = m.value("running").isBool() && !m.value("running").toBool();
     const double gone = stands ? 0 : (nowMs() - m_matchAt) / 1000.0;

@@ -77,7 +77,10 @@ The Number Can Be Typed
 
 What Is Live Works Under The Question
     [Documentation]    #422: Stop now, Stop music, Announce and the shortcuts are neither covered nor dead while it is asked who scored.
-    [Tags]    DC-138
+    ...                The stops are in the bar, which is there while something is heard (#419).
+    [Tags]    DC-138    DC-164
+    OVCP Send    PLAY 1-20
+    Should Be Visible    now-bar
     Click    ovcp-pad-1-60
     Should Be Visible    who-scored
     FOR    ${name}    IN    ovcp-announce    ovcp-stop    ovcp-stopnow

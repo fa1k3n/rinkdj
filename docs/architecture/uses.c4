@@ -260,6 +260,7 @@ model {
   engineCode.rules.gametype -[uses]-> engineCode.libs.names
   engineCode.rules.gametype -[uses]-> engineCode.lines.line_
   engineCode.rules.gametype -[uses]-> engineCode.rules.core
+  engineCode.rules.gametype -[uses]-> engineCode.rules.game
   engineCode.rules.gametype -[uses]-> engineCode.rules.state
   engineCode.rules.gametype -[uses]-> engineCode.rules.venues
   engineCode.rules.gametype -[uses]-> engineCode.scripts.automation

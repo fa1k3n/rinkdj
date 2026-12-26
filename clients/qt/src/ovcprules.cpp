@@ -371,6 +371,13 @@ HandOver handOverOf(const QString &addr, const QJsonObject &channels) {
     return h;
 }
 
+QString armCommand(const QString &how, const QJsonObject &now) {
+    if (how != "next")
+        return "TRANSITION ARM " + how.toUpper();
+    const QString is = now.value("kind").toString("cut");
+    return is == "cut" ? "TRANSITION ARM CROSSFADE 4000" : is == "crossfade" ? "TRANSITION ARM BEAT 8" : "TRANSITION ARM CUT";
+}
+
 HandOver handsOver(const QJsonObject &channels) {
     HandOver none;
     none.says = Words::tr("Nothing plays");

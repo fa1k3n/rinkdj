@@ -6,12 +6,26 @@
 
 namespace Shortcuts {
 
-static const QStringList Built{"announce", "handover", "stop", "stopnow"};
+static QSize span(char size) { return size == 'L' ? QSize(4, 4) : size == 'M' ? QSize(4, 2) : size == 'X' ? QSize(1, 1) : QSize(2, 2); }
+/// The places of a block of this size are so far from each other.
+static int step(char size) { return size == 'X' ? 1 : 2; }
+static QPoint aligned(QPoint p, char size) { return {p.x() - p.x() % step(size), p.y() - p.y() % step(size)}; }
 
-static QSize span(char size) { return size == 'L' ? QSize(2, 2) : size == 'M' ? QSize(2, 1) : QSize(1, 1); }
+QString sizeName(char size) { return size == 'X' ? QString("XS") : QString(QChar(size)); }
+char sizeOf(const QString &name) { return name == "XS" ? 'X' : name == "L" ? 'L' : name == "M" ? 'M' : 'S'; }
 
-QString iconOf(const QString &kind) {
-    return kind == "announce" ? "mic" : kind == "handover" ? "handover" : kind == "run" ? "automation" : kind == "stop" ? "stop" : kind == "stopnow" ? "cut" : "music";
+QString iconOf(const Action &a) {
+    if (a.kind == "arm")
+        return a.arg.startsWith("crossfade") ? "tfade" : a.arg.startsWith("beat") ? "tbeat" : a.arg == "next" ? "loop" : "tcut";
+    return a.kind == "announce" ? "mic" : a.kind == "run" ? "automation" : a.kind == "stop" ? "stop" : a.kind == "stopnow" ? "cut" : "music";
+}
+
+bool maySmall(const Shortcut &s) { return !s.does("play") && !s.does("announce") && !s.does("stopnow"); }
+
+/// "cut", "next", "crossfade 100" to "60000", "beat 1" to "64".
+static bool isTransition(const QString &arg) {
+    const int n = arg.section(' ', 1).toInt();
+    return arg == "cut" || arg == "next" || (arg.startsWith("crossfade ") && n >= 100 && n <= 60000) || (arg.startsWith("beat ") && n >= 1 && n <= 64);
 }
 
 QRect Shortcut::cells() const { return {at, span(size)}; }
@@ -32,11 +46,11 @@ static const Shortcut *find(const List &l, const QString &id) {
     return it == l.end() ? nullptr : &*it;
 }
 
-static Shortcut built(const QString &kind, char size = 'S') {
+static Shortcut built(const QString &id, const Action &does, char size) {
     Shortcut s;
-    s.id = kind;
+    s.id = id;
     s.size = size;
-    s.actions = {{kind, kind == "announce" ? QString("toggle") : QString()}};
+    s.actions = {does};
     return s;
 }
 
@@ -48,8 +62,8 @@ static bool isFree(const List &l, const QRect &r, int rows) {
 static std::optional<QPoint> nearest(const List &l, char size, QPoint want, int rows) {
     std::optional<QPoint> best;
     int far = INT_MAX;
-    for (int y = 0; y < rows; ++y)
-        for (int x = 0; x < Cols; ++x) {
+    for (int y = 0; y < rows; y += step(size))
+        for (int x = 0; x < Cols; x += step(size)) {
             const int d = (x - want.x()) * (x - want.x()) + (y - want.y()) * (y - want.y());
             if (d < far && isFree(l, {QPoint(x, y), span(size)}, rows))
                 best = QPoint(x, y), far = d;
@@ -81,21 +95,19 @@ int rows(const List &l) {
     int n = Rows;
     for (const Shortcut &s : l)
         n = std::max(n, s.cells().bottom() + 1);
-    return n;
+    return n + n % 2;
 }
 
 bool valid(const List &l) {
     QSet<QString> ids;
     List before;
-    bool now = false;
     for (const Shortcut &s : l) {
-        if (s.id.isEmpty() || ids.contains(s.id) || s.actions.isEmpty() || !isFree(before, s.cells(), MostRows))
+        if (s.id.isEmpty() || ids.contains(s.id) || s.actions.isEmpty() || !isFree(before, s.cells(), MostRows) || s.at != aligned(s.at, s.size) || (s.size == 'X' && !maySmall(s)))
             return false;
         ids << s.id;
         before << s;
-        now = now || s.does("stopnow");
     }
-    return now;
+    return true;
 }
 
 List inOrder(List l) {
@@ -105,30 +117,31 @@ List inOrder(List l) {
 
 List standard(const QStringList &lanes) {
     const qsizetype n = lanes.size();
-    // beside Announce as an L there are 4 + 4 cells, and 3 beside the other buttons; a fourth row has 6 more
-    const int high = n <= 11 ? Rows : MostRows;
-    const char ann = n <= 17 ? 'L' : n <= 19 ? 'M' : 'S';
+    // beside Announce as an L there are 4 + 4 cells, and 4 beside the transitions; a fourth row has 6 more
+    const int high = n <= 12 ? Rows : MostRows;
+    const char ann = n <= 18 ? 'L' : n <= 20 ? 'M' : 'S';
     List l;
     const auto put = [&](Shortcut s, QPoint at) {
         s.at = at;
         l << s;
     };
-    put(built("announce", ann), {ann == 'S' ? 5 : 4, 0});
-    put(built("handover"), {3, high - 1});
-    put(built("stop"), {4, high - 1});
-    put(built("stopnow"), {5, high - 1});
+    put(built("announce", {"announce", "toggle"}, ann), {ann == 'S' ? 10 : 8, 0});
+    const int under = l[0].cells().bottom() + 1;
+    put(built("cut", {"arm", "cut"}, 'X'), {8, under});
+    put(built("crossfade", {"arm", "crossfade 4000"}, 'X'), {9, under});
+    put(built("beat", {"arm", "beat 8"}, 'X'), {10, under});
     List of;
     for (qsizetype i = 0; i < n; ++i) {
         Shortcut s;
         s.id = lanes[i];
         s.actions = {{"play", lanes[i]}};
         // the first two are wide, under each other, as long as there is room for all
-        s.size = (i == 0 && n <= 10) || (i == 1 && n <= 9) ? 'M' : 'S';
+        s.size = (i == 0 && n <= 11) || (i == 1 && n <= 10) ? 'M' : 'S';
         std::optional<QPoint> first;
         if (i == 1 && s.size == 'M')
-            first = QPoint(0, 1);
-        for (int y = 0; y < high && !first; ++y)
-            for (int x = 0; x < Cols && !first; ++x)
+            first = QPoint(0, 2);
+        for (int y = 0; y < high && !first; y += 2)
+            for (int x = 0; x < Cols && !first; x += 2)
                 if (isFree(l, {QPoint(x, y), span(s.size)}, high))
                     first = QPoint(x, y);
         if (!first)
@@ -142,12 +155,12 @@ List standard(const QStringList &lanes) {
 
 std::optional<List> sized(const List &l, const QString &id, char size) {
     const Shortcut *is = find(l, id);
-    if (!is || !QString("SML").contains(size))
+    if (!is || !QString("XSML").contains(size) || (size == 'X' && !maySmall(*is)))
         return {};
     Shortcut s = *is;
     s.size = size;
-    for (int high = rows(l); high <= MostRows; ++high) {
-        s.at = {std::min(is->at.x(), Cols - span(size).width()), std::min(is->at.y(), high - span(size).height())};
+    for (int high = rows(l); high <= MostRows; high += 2) {
+        s.at = aligned({std::min(is->at.x(), Cols - span(size).width()), std::min(is->at.y(), high - span(size).height())}, size);
         List fixed{s}, rest;
         for (const Shortcut &o : l)
             if (o.id != id)
@@ -169,7 +182,7 @@ List moved(const List &l, const QString &id, QPoint to) {
         return l;
     const int high = rows(l);
     const QSize z = span(is->size);
-    const QPoint at(std::clamp(to.x(), 0, Cols - z.width()), std::clamp(to.y(), 0, high - z.height()));
+    const QPoint at = aligned({std::clamp(to.x(), 0, Cols - z.width()), std::clamp(to.y(), 0, high - z.height())}, is->size);
     List others = l;
     others.removeIf([&](const Shortcut &o) { return o.id == id; });
     const auto with = [&](const QMap<QString, QPoint> &places) {
@@ -181,20 +194,44 @@ List moved(const List &l, const QString &id, QPoint to) {
     };
     if (isFree(others, {at, z}, high))
         return with({{id, at}});
-    // in trade: with the one under it
+    // in trade: with all that are within its new place, each as it is to the others
+    const QRect there(at, z);
+    QMap<QString, QPoint> trade{{id, at}};
+    bool within = true;
+    for (const Shortcut &o : others)
+        if (o.cells().intersects(there)) {
+            within = within && there.contains(o.cells());
+            trade[o.id] = o.at - at + is->at;
+        }
+    if (within)
+        if (const List out = with(trade); valid(out) && rows(out) <= high)
+            return out;
+    // or with the larger one under it
     for (const Shortcut &o : others) {
         if (!o.cells().contains(at))
             continue;
-        const List out = with({{id, o.at}, {o.id, is->at}});
+        const List out = with({{id, o.at}, {o.id, aligned(is->at, o.size)}});
         return valid(out) && rows(out) <= high ? out : l;
     }
     return l;
 }
 
+bool freeBelow(const List &l, const Shortcut &s) {
+    return s.size == 'X' && s.at.y() % 2 == 0 && isFree(l, {s.at + QPoint(0, 1), span('X')}, MostRows);
+}
+
 std::optional<List> added(const List &l, Shortcut s) {
-    for (int high = rows(l); high <= MostRows; ++high)
-        for (int y = 0; y < high; ++y)
-            for (int x = 0; x < Cols; ++x)
+    // an XS where others are, before it takes a cell of its own
+    for (const Shortcut &o : l)
+        if (const QPoint cell(o.at.x() - o.at.x() % 2, o.at.y() - o.at.y() % 2); s.size == 'X' && o.size == 'X')
+            for (const QPoint q : {QPoint(0, 0), QPoint(1, 0), QPoint(0, 1), QPoint(1, 1)})
+                if (isFree(l, {cell + q, span('X')}, rows(l))) {
+                    s.at = cell + q;
+                    return l + List{s};
+                }
+    for (int high = rows(l); high <= MostRows; high += 2)
+        for (int y = 0; y < high; y += step(s.size))
+            for (int x = 0; x < Cols; x += step(s.size))
                 if (isFree(l, {QPoint(x, y), span(s.size)}, high)) {
                     s.at = {x, y};
                     return l + List{s};
@@ -209,19 +246,7 @@ QString freeId(const List &l) {
     return QString("s%1").arg(n);
 }
 
-static bool stopElsewhere(const List &l, const QString &id) {
-    return std::any_of(l.begin(), l.end(), [&](const Shortcut &s) { return s.id != id && s.does("stopnow"); });
-}
-
-bool mayRemove(const List &l, const QString &id) { return find(l, id) && stopElsewhere(l, id); }
-
-bool mayDo(const List &l, const QString &id, const QList<Action> &actions) {
-    return !actions.isEmpty() && (stopElsewhere(l, id) || std::any_of(actions.begin(), actions.end(), [](const Action &a) { return a.kind == "stopnow"; }));
-}
-
 List removed(const List &l, const QString &id) {
-    if (!mayRemove(l, id))
-        return l;
     List out = l;
     out.removeIf([&](const Shortcut &s) { return s.id == id; });
     return out;
@@ -255,7 +280,7 @@ QJsonArray write(const List &l) {
         QJsonArray does;
         for (const Action &x : s.actions)
             does << (x.arg.isEmpty() ? QJsonObject{{"do", x.kind}} : QJsonObject{{"do", x.kind}, {"with", x.arg}});
-        QJsonObject o{{"id", s.id}, {"size", QString(QChar(s.size))}, {"at", QJsonArray{s.at.x(), s.at.y()}}, {"actions", does}};
+        QJsonObject o{{"id", s.id}, {"size", sizeName(s.size)}, {"at", QJsonArray{s.at.x() / 2., s.at.y() / 2.}}, {"actions", does}};
         for (const auto &[k, v] : {std::pair{"name", s.name}, {"icon", s.icon}, {"color", s.color}})
             if (!v.isEmpty())
                 o[k] = v;
@@ -265,18 +290,12 @@ QJsonArray write(const List &l) {
 }
 
 /// Everything with a place of its own: first as they are, then moved, then with a fourth row, then made smaller, the last ones
-/// first. What still finds no room is left out, never one with Stop now.
+/// first. What still finds no room is left out.
 static List mended(List l) {
-    if (std::none_of(l.begin(), l.end(), [](const Shortcut &s) { return s.does("stopnow"); })) {
-        l.removeIf([](const Shortcut &s) { return s.id == "stopnow"; });
-        Shortcut s = built("stopnow");
-        s.at = {Cols - 1, Rows - 1};
-        l << s;
-    }
     if (valid(l))
         return l;
     for (;;) {
-        for (int high = Rows; high <= MostRows; ++high) {
+        for (int high = Rows; high <= MostRows; high += 2) {
             List fixed, rest;
             for (const Shortcut &s : std::as_const(l))
                 (isFree(fixed, s.cells(), high) ? fixed : rest) << s;
@@ -285,39 +304,43 @@ static List mended(List l) {
             if (const auto out = settle({}, l, high, l))
                 return *out;
         }
-        auto big = std::find_if(l.rbegin(), l.rend(), [](const Shortcut &s) { return s.size != 'S'; });
+        auto big = std::find_if(l.rbegin(), l.rend(), [](const Shortcut &s) { return s.size == 'M' || s.size == 'L'; });
         if (big != l.rend()) {
             big->size = big->size == 'L' ? 'M' : 'S';
             continue;
         }
-        const auto last = std::find_if(l.rbegin(), l.rend(), [&](const Shortcut &s) { return !s.does("stopnow") || stopElsewhere(l, s.id); });
-        if (last == l.rend())
-            return l;
-        l.erase(std::next(last).base());
+        l.removeLast();
     }
 }
 
+/// Those that were on every grid before #419, and have a place of their own now.
+static bool inTheBar(const Shortcut &s) { return (s.id == "stop" || s.id == "stopnow") && s.actions == QList<Action>{{s.id, {}}}; }
+
 List read(const QJsonArray &a) {
-    static const QStringList kinds = QStringList{"play", "run"} + Built;
+    static const QStringList kinds{"play", "run", "announce", "arm", "stop", "stopnow"};
     List l;
     for (const QJsonValue &v : a) {
         const QJsonObject o = v.toObject();
         Shortcut s;
         s.id = o["id"].toString();
         s.name = o["name"].toString(), s.icon = o["icon"].toString(), s.color = o["color"].toString();
-        const QString z = o["size"].toString();
-        s.size = z == "L" ? 'L' : z == "M" ? 'M' : 'S';
+        s.size = sizeOf(o["size"].toString());
         const QJsonArray at = o["at"].toArray();
-        s.at = {std::clamp(at.at(0).toInt(), 0, Cols - 1), std::clamp(at.at(1).toInt(), 0, MostRows - 1)};
+        const auto half = [&](int i, int most) { return int(std::clamp(at.at(i).toDouble() * 2, 0., most - 1.)); };
         for (const QJsonValue &d : o["actions"].toArray()) {
             Action x{d["do"].toString(), d["with"].toString()};
-            if (!kinds.contains(x.kind) || ((x.kind == "play" || x.kind == "run") && x.arg.isEmpty()))
+            if (x.kind == "handover")
+                x = {"arm", "next"};
+            if (!kinds.contains(x.kind) || ((x.kind == "play" || x.kind == "run") && x.arg.isEmpty()) || (x.kind == "arm" && !isTransition(x.arg)))
                 continue;
             if (x.kind == "announce" && x.arg != "hold")
                 x.arg = "toggle";
             s.actions << x;
         }
-        if (!s.id.isEmpty() && !s.actions.isEmpty() && !find(l, s.id))
+        if (s.size == 'X' && !maySmall(s))
+            s.size = 'S';
+        s.at = aligned({half(0, Cols), half(1, MostRows)}, s.size);
+        if (!s.id.isEmpty() && !s.actions.isEmpty() && !inTheBar(s) && !find(l, s.id))
             l << s;
     }
     return mended(l);
@@ -332,7 +355,7 @@ List fromBefore(const QMap<QString, QRect> &blocks, const QStringList &lanes) {
             // a cell was 5⅓ × 8 of theirs
             const bool wide = r.width() >= 8, tall = r.height() >= 12;
             s.size = wide && tall ? 'L' : wide ? 'M' : 'S';
-            s.at = {std::clamp(qRound(r.x() * Cols / 32.), 0, Cols - 1), std::clamp(qRound(r.y() * Rows / 24.), 0, Rows - 1)};
+            s.at = {std::clamp(qRound(r.x() * 6 / 32.), 0, 5) * 2, std::clamp(qRound(r.y() * 3 / 24.), 0, 2) * 2};
         }
         l << s;
     };
@@ -342,8 +365,8 @@ List fromBefore(const QMap<QString, QRect> &blocks, const QStringList &lanes) {
         s.actions = {{"play", lane}};
         take(s);
     }
-    for (const QString &b : Built)
-        take(built(b));
+    take(built("announce", {"announce", "toggle"}, 'S'));
+    take(built("handover", {"arm", "next"}, 'S'));
     return mended(l);
 }
 } // namespace Shortcuts

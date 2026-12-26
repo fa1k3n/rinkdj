@@ -62,7 +62,7 @@ A Hand-Over Is Set Up And The Next Lane Starts When The Song Ends
     Text Should Be    auto-1-fired    Not yet
     OVCP Send    PLAY 1-60
     Go To    in-game
-    Text Should Contain    ovcp-handover    Break music    timeout=5s
+    Text Should Be    ovcp-pad-then-1-60    Break music    timeout=5s
     Go To    automation
     Text Should Contain    auto-log-0    PLAY Home goal THEN Break music MIX 2000    timeout=12s
     Text Should Not Contain    auto-1-fired    Not yet

@@ -206,7 +206,8 @@ QString fnName(const QString &fn) {
         {"", Words::tr("Nothing")},          {"pad", Words::tr("Shortcut")}, {"stop-music", Words::tr("Stop music")},
         {"stop-now", Words::tr("Stop now")}, {"pause", Words::tr("Pause")},      {"announce", Words::tr("Announce")},         {"now-lane", Words::tr("Now playing")},
         {"now-title", Words::tr("Title")},   {"now-left", Words::tr("Time left")}, {"commands", Words::tr("Commands")},
-        {"headphones", Words::tr("Headphones")}, {"hand-over", Words::tr("Hand over")},
+        {"headphones", Words::tr("Headphones")},
+        {"arm-cut", Words::tr("Transition: Cut")}, {"arm-crossfade", Words::tr("Transition: Crossfade, 4 s")}, {"arm-beat", Words::tr("Transition: On the beat")}, {"arm-next", Words::tr("Transition: the next in turn")},
         {"alert", Words::tr("Alerts")}};
     return names.value(fn, fn);
 }
@@ -234,6 +235,8 @@ Binding Binding::from(const QJsonObject &o) {
     Binding b(o.value("fn").toString());
     if (b.fn == "sfx") // from before the sound effects were shortcuts as the others (#264)
         b.fn = "pad";
+    if (b.fn == "hand-over") // from before a transition was armed (#419)
+        b.fn = "arm-next";
     if (!Fns.contains(b.fn))
         return {};
     b.name = o.value("name").toString();
@@ -251,7 +254,7 @@ static QStringList steering(int cols) {
                                          {"stop-music", "pause", "announce", "now-left", "stop-now"},
                                          {"stop-music", "pause", "announce", "now-title", "now-left", "stop-now"},
                                          {"stop-music", "pause", "announce", "now-lane", "now-title", "now-left", "stop-now"},
-                                         {"stop-music", "pause", "announce", "now-lane", "now-title", "now-left", "hand-over", "stop-now"}};
+                                         {"stop-music", "pause", "announce", "now-lane", "now-title", "now-left", "", "stop-now"}};
     return rows[std::clamp(cols, 1, int(rows.size())) - 1];
 }
 
@@ -262,6 +265,9 @@ Bindings standard(int cols, int rows) {
         fns = cols == 3 ? QStringList{"pause", "announce", "stop-music"} : steering(cols);
     } else {
         fns = QStringList(cols, "pad") + steering(cols) + QStringList(cols * (rows - 2), "pad");
+        // the transitions at the left of the lowest row, where that takes no shortcut's place (#419)
+        if (cols >= 8 && rows >= 4)
+            fns = fns.first(fns.size() - cols) + QStringList{"arm-cut", "arm-crossfade", "arm-beat"} + QStringList(cols - 3, "pad");
     }
     return Bindings(fns.begin(), fns.end());
 }
@@ -335,10 +341,8 @@ QStringList action(const View &v, int key) {
         return OvcpRules::stopCommands(st.channels);
     if (fn == "stop-now")
         return OvcpRules::stopNowCommands(st.channels);
-    if (fn == "hand-over") {
-        const OvcpRules::HandOver h = OvcpRules::handsOver(st.channels);
-        return h.can ? QStringList{"PLAY " + h.addr + " THEN"} : QStringList();
-    }
+    if (fn.startsWith("arm-"))
+        return {OvcpRules::armCommand(fn == "arm-crossfade" ? "crossfade 4000" : fn == "arm-beat" ? "beat 8" : fn.mid(4), v.transition)};
     if (fn == "pause") {
         if (const Lane *l = top(st))
             return {QString("%1 %2").arg(l->foreground->paused ? "RESUME" : "PAUSE", l->addr())};
@@ -456,11 +460,13 @@ QList<Face> faces(const View &v) {
     k["stop-now"] = face(Words::tr("Stop now"), "", "danger");
     k["stop-now"].sub = Words::tr("No fade");
     k["stop-now"].gray = OvcpRules::stopNowCommands(st.channels).isEmpty(); // it ends a fade that is still heard too (#280)
-    const OvcpRules::HandOver over = OvcpRules::handsOver(st.channels);
-    k["hand-over"] = face(Words::tr("Hand over"), over.onBeat ? "beat" : "handover", "acc");
-    k["hand-over"].sub = over.can ? (over.onBeat ? Words::tr("Beat · %1") : over.beat || over.n ? Words::tr("Fade · %1") : Words::tr("To %1")).arg(over.name)
-                         : over.addr.isEmpty() ? QString(idle ? Words::tr("Nothing plays") : Words::tr("Not set")) : Words::tr("No song there");
-    k["hand-over"].gray = !over.can;
+    // the symbol alone, white while it is armed (#419); the one in turn shows what is
+    const QString armed = v.transition.value("kind").toString("cut");
+    for (const QString kind : {"cut", "crossfade", "beat"}) {
+        k["arm-" + kind] = face("", kind == "cut" ? "tcut" : kind == "crossfade" ? "tfade" : "tbeat", "#eef4f5");
+        k["arm-" + kind].lit = kind == armed;
+    }
+    k["arm-next"] = k.value("arm-" + armed);
     const Lane *t = top(st);
     const bool paused = t && t->foreground && t->foreground->paused;
     if (paused) {

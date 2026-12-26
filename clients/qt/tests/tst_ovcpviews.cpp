@@ -899,7 +899,7 @@ private slots:
                 out << v.toMap().value("name").toString();
             return out;
         };
-        const QStringList theirs{"Hockey", "Normal match", "F10 poolspel", "Professional wrestling"};
+        const QStringList theirs{"Hockey", "Normal match", "F10 poolspel", "Professional wrestling", "Handball", "Basketball"};
         types->readPresets();
         QCOMPARE(names(), theirs);
         const QVariantMap hockey = types->presets()[0].toMap();
@@ -912,7 +912,7 @@ private slots:
         const QString mine = writeFile("Mine.json", R"({"format":"rinkdj-game-type","version":1,"name":"Mine","lanes":[{"lane":"1-20","name":"A"}],"automation":[{"script":"alert"}]})");
         types->readPresets();
         QCOMPARE(names(), theirs + QStringList{"Mine"});
-        QCOMPARE(types->presets()[4].toMap().value("automations").toInt(), 1);
+        QCOMPARE(types->presets()[6].toMap().value("automations").toInt(), 1);
         // theirs are never written over, renamed or deleted; a name taken is refused
         QVERIFY(types->comes(" hockey "));
         QVERIFY(!types->saveAs("Hockey", true));
@@ -954,6 +954,12 @@ private slots:
         QTemporaryDir stick;
         types->copyFile(is.value("file").toString(), stick.path());
         QCOMPARE(readFile(stick.path() + "/Wrestling.json").value("lanes").toArray()[1].toObject().value("name").toString(), "Wrestlare 1");
+        // the automations with a name of their own too (#455)
+        types->copyFile(types->presets()[5].toMap().value("file").toString(), stick.path());
+        const QJsonArray own = readFile(stick.path() + "/Basket.json").value("automation").toArray();
+        QCOMPARE(own.size(), 4);
+        QCOMPARE(own[0].toObject().value("name").toString() + own[1].toObject().value("name").toString(), "KorglåtarTrepoängslåtar");
+        QVERIFY(!own[2].toObject().contains("name"));
     }
 
     /// DC-133: In-game has an order for use, apart from the lanes' own, which says what covers what.
@@ -1111,7 +1117,7 @@ private slots:
         const Shortcuts::List came = game->shortcutList();
         QVERIFY(Shortcuts::valid(came) && !types->dirty());
 
-        types->sizeBlock("stop", "M"); // not while it is locked
+        types->sizeBlock("cut", "S"); // not while it is locked
         QCOMPARE(game->shortcutList(), came);
         types->edit();
         QVERIFY(types->editing());
@@ -1124,21 +1130,17 @@ private slots:
         types->editDone(true); // nothing changed
         QVERIFY(!types->dirty());
 
-        // one more, with two things to do; and Stop now stays
+        // one more, with two things to do
         types->edit();
         const QVariantMap play{{"kind", "play"}, {"arg", "1-60"}}, stop{{"kind", "stop"}, {"arg", ""}};
         QCOMPARE(types->setBlock("", {{"name", "Both"}, {"icon", "horn"}, {"color", "#f0a050"}, {"size", "S"}, {"actions", QVariantList{play, stop}}}), QString());
         QVERIFY(!types->setBlock("", {{"actions", QVariantList()}}).isEmpty());
-        QVERIFY(!types->setBlock("stopnow", {{"size", "S"}, {"actions", QVariantList{stop}}}).isEmpty());
-        QVERIFY(!types->mayRemoveBlock("stopnow"));
-        types->removeBlock("stopnow");
-        types->removeBlock("handover");
+        types->removeBlock("beat");
         types->editDone(true);
         QVERIFY(types->dirty());
         const Shortcuts::List mine = game->shortcutList();
         QCOMPARE(mine.size(), came.size()); // one came, one went
         QVERIFY(std::any_of(mine.begin(), mine.end(), [](const auto &s) { return s.name == "Both"; }));
-        QVERIFY(std::any_of(mine.begin(), mine.end(), [](const auto &s) { return s.id == "stopnow"; }));
         QSignalSpy saved(types, &OvcpGameTypes::savedTo);
         types->save();
         QVERIFY(saved.wait(2000));
@@ -1154,7 +1156,16 @@ private slots:
         QVERIFY(!game->hasShortcut("1-20") && game->hasShortcut("1-60"));
         types->setShow("1-20", true);
         QVERIFY(game->hasShortcut("1-20"));
+        // DC-163: an XS in halves of a cell; one that plays a lane becomes an S
         types->edit();
+        QCOMPARE(block(types->blocks(), "cut").value("size").toString(), "XS");
+        QCOMPARE(block(types->blocks(), "cut").value("w").toDouble(), .5);
+        types->moveBlock("cut", 3.4, 2.6);
+        QCOMPARE(block(types->blocks(), "cut").value("x").toDouble(), 3.5);
+        QCOMPARE(block(types->blocks(), "cut").value("y").toDouble(), 2.5);
+        QVERIFY(!block(types->blocks(), "1-60").value("sizes").toMap().value("XS").toBool());
+        QCOMPARE(types->setBlock("cut", {{"size", "XS"}, {"actions", QVariantList{play}}}), QString());
+        QCOMPARE(block(types->blocks(), "cut").value("size").toString(), "S");
         types->asItCame();
         types->editDone(true);
         QCOMPARE(game->shortcutList(), came);

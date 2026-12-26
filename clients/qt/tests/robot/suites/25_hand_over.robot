@@ -38,10 +38,8 @@ The Chip Is Break Music's
     Item Property Should Be    ${chip}    look    violet
 
 *** Test Cases ***
-Without A Hand-Over The Button Is Gray
+Without A Hand-Over Nothing Is Said Of One
     [Tags]    DC-97
-    Text Should Be    ovcp-handover    Nothing plays
-    Should Be Disabled    ovcp-handover
     Should Not Be Visible    ovcp-pad-then-1-60
 
 A Shortcut Is Set Up To Go Over To Another And To Start A Sound Effect
@@ -76,7 +74,7 @@ A Shortcut Is Set Up To Go Over To Another And To Start A Sound Effect
     Click    lane-save
     OVCP Log Should Contain    → LANE SET 1-60 THEN 1-20 MIX 4000
 
-One Press Starts Both And Hand Over Goes Over
+One Press Starts Both And It Goes Over
     [Tags]    DC-97    DC-98
     Go To    in-game
     # the chip is on the shortcut that plays, and on no other (#330)
@@ -84,20 +82,17 @@ One Press Starts Both And Hand Over Goes Over
     Click    ovcp-pad-1-60
     Text Should Be    ovcp-pad-then-1-60    Break music
     The Chip Is Break Music's    ovcp-pad-then-1-60
-    The Chip Is Break Music's    ovcp-handover-to
     Text Should Contain    ovcp-pad-state-1-60    PLAYING
     Text Should Be    ovcp-pad-state-1-20    NEXT
     OVCP Log Should Contain    101 PLAY
-    Text Should Be    ovcp-handover    To Break music, a crossfade
     Take Screenshot    hand-over-ingame
-    Click    ovcp-handover
-    OVCP Log Should Contain    → PLAY 1-60 THEN
+    # what comes in at the end of the song, now
+    The Box Gets    PLAY 1-60 THEN
     Text Should Contain    ovcp-pad-state-1-20    PLAYING
     # both are heard while they cross over (#266)
     Text Should Be    ovcp-pad-state-1-60    PLAYING    timeout=1s
     Take Screenshot    hand-over-crossing
     Item Property Should Be    ovcp-pad-1-60    st    cued    timeout=6s
-    Should Be Disabled    ovcp-handover
     The Box Gets    STOP 1-20 MIX 0
     The Box Gets    STOP 2-20 MIX 0
 
@@ -169,8 +164,10 @@ The Deck Has A Key For It And Its Editor Lists The Lanes
     [Tags]    SD-29    SD-30
     Add A Controller    deck
     Stream Deck Should Be    ovcp    true    timeout=10s
-    Deck Key Should Be    14    label    Hand over
-    Deck Key Should Be    14    sub    Nothing plays
+    # the transitions, at the left of the lowest row (#419)
+    Deck Key Should Be    24    icon    tcut
+    Deck Key Should Be    24    lit    true
+    Deck Key Should Be    25    lit    false
     Click    deck-edit-0
     Text Should Be    deck-starts-name    Home goal
     Click    deck-with-1-40
@@ -180,8 +177,10 @@ The Deck Has A Key For It And Its Editor Lists The Lanes
     Take Screenshot    hand-over-deck
     The Box Gets    LOADBG 1-20 pause/organ-loop
     Press Deck Key    0
-    Deck Key Should Be    14    sub    Fade · Break music
+    Press Deck Key    25
+    OVCP Log Should Contain    → TRANSITION ARM CROSSFADE 4000
+    Deck Key Should Be    25    lit    true
+    Deck Key Should Be    24    lit    false
     Deck Pictures    hand-over-keys
-    Press Deck Key    14
+    The Box Gets    PLAY 1-60 THEN
     Deck Key Should Be    4    lit    true
-    Deck Key Should Be    14    sub    Not set

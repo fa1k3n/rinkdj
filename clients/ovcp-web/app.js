@@ -316,7 +316,10 @@ function gameTypeWords(entry, lang) { return (entry && lang !== 'en' && entry[la
 /** A shipped game type with its names in a language (#453), when the list has them. */
 function gameTypeIn(gt, entry, lang) {
   const w = gameTypeWords(entry, lang);
-  return w ? { ...gt, name: w.name, description: w.about, lanes: gt.lanes.map(l => ({ ...l, name: w.lanes[l.lane] || l.name })) } : gt;
+  if (!w) return gt;
+  const called = [...(w.automation || [])];
+  return { ...gt, name: w.name, description: w.about, lanes: gt.lanes.map(l => ({ ...l, name: w.lanes[l.lane] || l.name })),
+    ...(gt.automation ? { automation: gt.automation.map(a => a.name && called.length ? { ...a, name: called.shift() } : a) } : {}) };
 }
 /** A file name for a saved game type: its name in lower case, letters and digits, dashes between. */
 function gameTypeFile(name) {
@@ -855,6 +858,8 @@ function main() {
     S.events = new Map();
     for (const e of list) if (!e.removed) { S.events.set(e.id, e); if (!S.seen.has(e.id)) S.seen.set(e.id, assists(e)); }
   }
+  // what the sport calls it (#454, #455)
+  const periodWord = (sport, n) => sport === 'handball' ? tr('Half {n}', { n }) : sport === 'basketball' ? tr('Quarter {n}', { n }) : tr('Period {n}', { n });
   const assists = e => (e.details && Array.isArray(e.details.assists)) ? e.details.assists.length : 0;
 
   function applyState(st) {
@@ -1374,7 +1379,7 @@ function main() {
     const other = rec ? `<small class="rec">${tr('OVR has {score}', { score: `${rec.home}–${rec.away}` })}</small>` : '';
     const st = gameStart();
     const pre = !m.final && !per && !m.clock && st != null;
-    const perTxt = m.final ? tr('Final') : per === 'OT' ? tr('Overtime') : per ? tr('Period {n}', { n: per }) : tr('Not started');
+    const perTxt = m.final ? tr('Final') : per === 'OT' ? tr('Overtime') : per ? periodWord(S.sport, per) : tr('Not started');
     // Running penalties, counted down here between updates.
     const gone = m.running === false ? 0 : (Date.now() - S.matchAt) / 1000;
     const now = secs(m.clock);

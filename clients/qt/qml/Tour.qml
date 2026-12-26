@@ -57,9 +57,9 @@ Item {
           text: qsTr("Click a shortcut in the column Lanes, then a song, and press E: the song is on that shortcut. Or right-click the song and choose the shortcut.") + "\n\n"
                 + (OvcpGame.reading ? OvcpGame.reading : noSongs && empty.length ? qsTr("There are no songs in the music folder yet. Those you put there show here, on the left.") : empty.length ? qsTr("Try it. The tour fills the ones you leave empty: %1.").arg(empty.map(l => l.name).join(", ")) : qsTr("All of the main ones have songs.")),
           go: empty.length && !noSongs ? qsTr("Fill the rest") : qsTr("Next"), act: () => { fill(); return true } },
-        { view: "in-game", at: [first ? "ovcp-pad-" + first.addr : "ovcp-pads", "ovcp-stop", "ovcp-stopnow"], title: qsTr("During the game"),
+        { view: "in-game", at: [first ? "ovcp-pad-" + first.addr : "ovcp-pads"], title: qsTr("During the game"),
           text: qsTr("Press a shortcut and its song plays. Press it again to stop. Space does the same for the one that plays.") + "\n\n"
-                + qsTr("Stop music fades out. Stop now is silent at once. Try them when the tour is over."), go: qsTr("Next") },
+                + qsTr("While something is heard, a bar at the bottom of every page has Pause, Stop music, which fades out, and Stop now, which is silent at once."), go: qsTr("Next") },
         { view: "planning", at: breaks ? ["plan-" + breaks.addr] : ["view-planning"], open: true, title: qsTr("The set list"),
           text: (filledSays ? filledSays + "\n\n" : "") + qsTr("Each shortcut has its songs in a row, in the order they play. Its switches say if it plays on by itself, takes songs at random, or starts over.")
                 + (breaks && breaks.auto ? " " + qsTr("Break music plays on by itself.") : ""),

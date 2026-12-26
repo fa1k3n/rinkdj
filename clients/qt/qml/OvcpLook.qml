@@ -37,6 +37,9 @@ QtObject {
     readonly property color alert: "#d32020"
     readonly property color onalert: "#ffffff"
     readonly property color onacc: light ? "#fdf6e3" : "#0c2a2c"
+    // the transition that is armed (#419): white and lit, dark in the light look
+    readonly property color armed: light ? "#073642" : "#eef4f5"
+    readonly property color onarmed: light ? "#fdf6e3" : "#0c2a2c"
     readonly property color stopnow: light ? "#ad1c17" : "#f3a29c"
     readonly property color stopnow2: light ? "#8a3f39" : "#c99894"
     readonly property color emptyName: light ? "#475c63" : "#b7c6c9"
@@ -63,6 +66,12 @@ QtObject {
     readonly property int padTrack: padText === "small" ? 14 : padText === "large" ? 17 : 15
     readonly property int ppadName: padText === "small" ? 14 : padText === "large" ? 17 : 15
     readonly property real ppadLen: padText === "small" ? 11.5 : padText === "large" ? 13 : 12
+
+    /// A transition's name (#419): "cut", "crossfade 4000", "beat 8", "next".
+    function transition(how) {
+        const n = Number(how.split(" ")[1] || 0)
+        return how.startsWith("crossfade") ? qsTr("Crossfade, %1 s").arg(Number(n / 1000).toLocaleString(Qt.locale(), "g", 3)) : how.startsWith("beat") ? qsTr("On the beat, %1 beats").arg(n) : how === "next" ? qsTr("the next transition") : qsTr("Cut")
+    }
 
     // a colour's name (picked by the lane's name), or a lane's own colour "#rrggbb" (#49)
     function tok(name) {

@@ -38,6 +38,7 @@ StreamDeck::StreamDeck(OvcpClient *ovcp, OvcpGame *game, Control *settings, QObj
         emit gridChanged();
         draw();
     });
+    connect(m_settings, &Control::meterChanged, this, &StreamDeck::gridChanged);
     connect(m_settings, &Control::meterChanged, this, &StreamDeck::followLevel);
     connect(m_ovcp, &OvcpClient::loudness, this, [this](int channel, double, double peak) { hear(channel, peak); });
     connect(this, &StreamDeck::gridChanged, this, &StreamDeck::meterRowsChanged);
@@ -166,12 +167,12 @@ Deck::State StreamDeck::state() const {
     for (const OvcpClient::Track &t : m_ovcp->tracks())
         st.titles.insert(t.clip, t.title);
     QStringList shown;
-    // those that play or run something, as F1 to F8 have them: Announce, Hand over and the stops are functions of the deck's own
+    // those that play or run something, as F1 to F8 have them: Announce, the transitions and the stops are functions of the deck's own
     for (const Shortcuts::Shortcut &s : m_game->padShortcuts()) {
         shown << s.id;
         if (s.id != s.lane() || s.actions.size() > 1 || !s.name.isEmpty() || !s.icon.isEmpty() || !s.color.isEmpty())
             st.own[s.id] = {s.lane(), s.name.isEmpty() && s.lane().isEmpty() ? m_game->automationName(s.actions.value(0).arg) : s.name,
-                            s.icon.isEmpty() && s.lane().isEmpty() ? Shortcuts::iconOf("run") : s.icon, s.color, s.actions.size() > 1};
+                            s.icon.isEmpty() && s.lane().isEmpty() ? Shortcuts::iconOf({"run", {}}) : s.icon, s.color, s.actions.size() > 1};
     }
     st.shown = shown;
     st.position = [game = QPointer<OvcpGame>(m_game)](const QString &addr) { return game ? game->position(addr) : 0; };
@@ -190,6 +191,7 @@ Deck::View StreamDeck::view(const Deck::State &st) const {
     const QVariantMap alert = m_alert ? m_alert() : QVariantMap();
     v.alert = alert.value("text").toString();
     v.alertTime = alert.value("time").toString();
+    v.transition = QJsonObject::fromVariantMap(m_game->transition());
     // calm: half a second bright, half a second not
     v.flash = m_flash.isValid() && m_flash.elapsed() % 1000 < 500;
     return v;
@@ -242,7 +244,13 @@ Deck::Bindings StreamDeck::grid() const {
             if (QSize(m.cols, m.rows) == s)
                 if (const Deck::Bindings b = Deck::fromBefore(m.id, m_settings->layoutBefore(m.id)); !b.isEmpty())
                     return b;
-        return Deck::standard(s.width(), s.height());
+        Deck::Bindings b = Deck::standard(s.width(), s.height());
+        // a level meter was on a row that is free: the transitions leave it there (#419)
+        if (const int row = m_settings->meter(); row > 2 && row <= s.height())
+            for (int i = (row - 1) * s.width(); i < row * s.width(); ++i)
+                if (b[i].fn.startsWith("arm-"))
+                    b[i] = "pad";
+        return b;
     }
     Deck::Bindings out;
     for (int r = 0; r < s.height(); ++r)

@@ -250,11 +250,13 @@ A Free Row Shows How Loud The Arena Is
     Click    control-1-on
     Deck Should Be Ready
     Should Be Disabled    deck-meter-1
-    Click    deck-meter-4
-    Stream Deck Should Be    meter    4
+    # the transitions are on the lowest (#419)
+    Should Be Disabled    deck-meter-4
+    Click    deck-meter-3
+    Stream Deck Should Be    meter    3
     Text Should Contain    deck-meter-note    from green to red
     # there is no sound on this server: the meter is there, and empty
-    Deck Key Should Be    24    meter    0
+    Deck Key Should Be    20    meter    0
     Take Screenshot    deck-meter    item=deck-meter-0
     Click    deck-meter-0
     Stream Deck Should Be    meter    0

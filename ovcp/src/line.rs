@@ -142,6 +142,74 @@ pub enum How {
     Beat(u64),
 }
 
+/// How a press goes over from what plays to its own song (#419).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Transition {
+    /// The new song at once, as without any.
+    #[default]
+    Cut,
+    /// A crossfade over so many ms.
+    Crossfade(u64),
+    /// Beat on beat, over so many beats; where the songs do not fit a crossfade over `mix` ms.
+    Beat { beats: u64, mix: u64 },
+}
+
+/// The crossfade of a transition without a length, ms.
+pub const CROSSFADE: u64 = 4_000;
+
+impl Transition {
+    /// How long the crossfade is, or the one that stands in for the beats; None: a cut.
+    pub fn ms(&self) -> Option<u64> {
+        match *self {
+            Transition::Cut => None,
+            Transition::Crossfade(ms) | Transition::Beat { mix: ms, .. } => Some(ms),
+        }
+    }
+
+    /// `{"kind":"cut"}`, `{"kind":"crossfade","length":4000}`, `{"kind":"beat","beats":8,"length":4000}`.
+    pub fn json(&self) -> serde_json::Value {
+        match *self {
+            Transition::Cut => serde_json::json!({"kind": "cut"}),
+            Transition::Crossfade(ms) => serde_json::json!({"kind": "crossfade", "length": ms}),
+            Transition::Beat { beats, mix } => serde_json::json!({"kind": "beat", "beats": beats, "length": mix}),
+        }
+    }
+
+    /// `CUT`, `CROSSFADE [ms]` or `BEAT [n] [MIX ms]`, and nothing after it.
+    fn read(p: &[String]) -> Result<Transition, Refusal> {
+        let kind = p.first().ok_or(Refusal::Missing)?.to_ascii_uppercase();
+        let rest = &p[1..];
+        match (kind.as_str(), rest) {
+            ("CUT", []) => Ok(Transition::Cut),
+            ("CROSSFADE", []) => Ok(Transition::Crossfade(CROSSFADE)),
+            ("CROSSFADE", [ms]) => Ok(Transition::Crossfade(mix(ms)?)),
+            ("BEAT", _) => {
+                let (beats, rest) = match rest {
+                    [n, rest @ ..] if !n.eq_ignore_ascii_case("MIX") => (num(n)?, rest),
+                    _ => (BEATS, rest),
+                };
+                let mix = match rest {
+                    [] => CROSSFADE,
+                    [w, ms] if w.eq_ignore_ascii_case("MIX") => mix(ms)?,
+                    [w] if w.eq_ignore_ascii_case("MIX") => return Err(Refusal::Missing),
+                    _ => return Err(Refusal::Bad),
+                };
+                if (1..=MAX_BEATS).contains(&beats) { Ok(Transition::Beat { beats, mix }) } else { Err(Refusal::Bad) }
+            }
+            _ => Err(Refusal::Bad),
+        }
+    }
+}
+
+/// The transition that a `PLAY` uses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Uses {
+    /// The one that is armed when it is played.
+    Armed,
+    /// This one; what is armed stays.
+    This(Transition),
+}
+
 /// The beats of a `BEAT` without a number, and the most.
 pub const BEATS: u64 = 8;
 pub const MAX_BEATS: u64 = 64;
@@ -458,6 +526,8 @@ impl Piece {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
+    /// `TRANSITION [ARM …]` (#419): how the next press goes over from what plays; None: which it is.
+    Transition(Option<Transition>),
     /// Adds to the lane's list: the first is the cue, later ones wait. Without SEEK, the song's start point on
     /// the lane. `AT n` puts it at entry n (1 is the cue); `REPLACE` takes the place of the cue (or of entry n).
     LoadBg {
@@ -487,6 +557,8 @@ pub enum Command {
         once: bool,
         /// `SMOOTH|LINEAR|CUT` after `MIX ms` (#91); None: the lane's own.
         shape: Option<Shape>,
+        /// `TRANSITION …`, or for a screen's bare `PLAY` the one that is armed.
+        transition: Option<Uses>,
     },
     /// `PLAY lane PREVIEW PLAN n [SEEK ms] [MIX ms]` (#98): the n-th song of the plan and the AUTO ones after it, heard as a press would
     /// play them, from `seek` in the entry's song; the list stays as it is.
@@ -756,6 +828,7 @@ impl Command {
             | Command::PlanMove { .. }
             | Command::PlanClear { .. }
             | Command::Shuffle(_)
+            | Command::Transition(_)
             | Command::Mixer { .. }
             | Command::Master { .. }
             | Command::MuteChannel { .. }
@@ -785,7 +858,8 @@ impl Command {
                 | Command::MediaExport(_)
                 | Command::Cinf(_)
                 | Command::Waveform(..)
-                | Command::Thumbnail(_) => true,
+                | Command::Thumbnail(_)
+                | Command::Transition(None) => true,
                 Command::Mixer { level, .. } | Command::Master { level, .. } => level.is_none(),
                 Command::MuteChannel { on, .. } => on.is_none(),
                 Command::Pfl { on, .. } => on.is_none(),
@@ -1156,13 +1230,23 @@ fn command(name: &str, p: &[String]) -> Result<Command, Refusal> {
                 return Ok(Command::HandOver(addr, Some(Then::new(to, how).filter(|t| t.lane != addr).ok_or(Refusal::Bad)?)));
             }
             // A second word that is a keyword starts the options; anything else is a clip.
-            let clip = p.get(1).filter(|w| !matches!(w.to_ascii_uppercase().as_str(), "SEEK" | "MIX" | "PREVIEW" | "ONCE")).cloned();
+            let clip = p.get(1).filter(|w| !matches!(w.to_ascii_uppercase().as_str(), "SEEK" | "MIX" | "PREVIEW" | "ONCE" | "TRANSITION")).cloned();
             let from = if clip.is_some() { 2 } else { 1 };
             let rest = &p[from.min(p.len())..];
+            // the last of it: what follows is the transition's own
+            let (rest, transition) = match rest.iter().position(|w| w.eq_ignore_ascii_case("TRANSITION")) {
+                Some(i) => (&rest[..i], Some(&rest[i + 1..])),
+                None => (rest, None),
+            };
+            let transition = match transition {
+                Some([w]) if w.eq_ignore_ascii_case("ARMED") => Some(Uses::Armed),
+                Some(p) => Some(Uses::This(Transition::read(p)?)),
+                None => None,
+            };
             let preview = rest.iter().any(|w| w.eq_ignore_ascii_case("PREVIEW"));
             let once = rest.iter().any(|w| w.eq_ignore_ascii_case("ONCE"));
             let rest: Vec<String> = rest.iter().filter(|w| !["PREVIEW", "ONCE"].iter().any(|k| w.eq_ignore_ascii_case(k))).cloned().collect();
-            if once && (preview || clip.is_none()) {
+            if once && (preview || clip.is_none()) || preview && transition.is_some() {
                 return Err(Refusal::Bad);
             }
             if clip.is_none() && preview {
@@ -1172,10 +1256,10 @@ fn command(name: &str, p: &[String]) -> Result<Command, Refusal> {
             }
             let o = opts(&rest, &["SEEK", "MIX"])?;
             // SEEK goes with a clip: the cue has its own start point and is the lane's next song.
-            if clip.is_none() && o.seek.is_some() {
+            if clip.is_none() && o.seek.is_some() || o.mix.is_some() && transition.is_some() {
                 return Err(Refusal::Bad);
             }
-            Command::Play { addr, clip, seek: o.seek, mix: o.mix, preview, once, shape: o.shape }
+            Command::Play { addr, clip, seek: o.seek, mix: o.mix, preview, once, shape: o.shape, transition }
         }
         "PAUSE" => {
             none_after(1)?;
@@ -1418,6 +1502,11 @@ fn command(name: &str, p: &[String]) -> Result<Command, Refusal> {
         "BYE" => Command::Bye,
         "MATCH" => Command::Match(match_op(p)?),
         "STREAMING" => Command::Streaming(streaming_op(p)?),
+        "TRANSITION" => Command::Transition(match p {
+            [] => None,
+            [w, rest @ ..] if w.eq_ignore_ascii_case("ARM") => Some(Transition::read(rest)?),
+            _ => return Err(Refusal::Bad),
+        }),
         "START" => {
             let addr = lane(p, 0)?;
             let clip = p.get(1).ok_or(Refusal::Missing)?.clone();
@@ -1975,7 +2064,8 @@ mod tests {
                 mix: None,
                 preview: false,
                 once: false,
-                shape: None
+                shape: None,
+                transition: None
             })
         );
         assert_eq!(parse("REQ bad!id PLAY 1-60").cmd, Err(Refusal::Unknown));
@@ -2010,11 +2100,20 @@ mod tests {
         assert_eq!(parse("LOADBG 1-60 goals/y AT").cmd, Err(Refusal::Missing));
         assert_eq!(
             parse("PLAY 1-60 MIX 500").cmd,
-            Ok(Command::Play { addr: a, clip: None, seek: None, mix: Some(500), preview: false, once: false, shape: None })
+            Ok(Command::Play { addr: a, clip: None, seek: None, mix: Some(500), preview: false, once: false, shape: None, transition: None })
         );
         assert_eq!(
             parse("PLAY 1-60 goals/x SEEK 5").cmd,
-            Ok(Command::Play { addr: a, clip: Some("goals/x".into()), seek: Some(5), mix: None, preview: false, once: false, shape: None })
+            Ok(Command::Play {
+                addr: a,
+                clip: Some("goals/x".into()),
+                seek: Some(5),
+                mix: None,
+                preview: false,
+                once: false,
+                shape: None,
+                transition: None
+            })
         );
         // nothing plays over its own group (#264)
         assert_eq!(parse("PLAY 2-20 sfx/horn ALONGSIDE").cmd, Err(Refusal::Bad));
@@ -2274,15 +2373,42 @@ mod tests {
         let a = Addr { channel: 1, layer: Some(60) };
         assert_eq!(
             parse("PLAY 1-60 goals/x PREVIEW").cmd,
-            Ok(Command::Play { addr: a, clip: Some("goals/x".into()), seek: None, mix: None, preview: true, once: false, shape: None })
+            Ok(Command::Play {
+                addr: a,
+                clip: Some("goals/x".into()),
+                seek: None,
+                mix: None,
+                preview: true,
+                once: false,
+                shape: None,
+                transition: None
+            })
         );
         assert_eq!(
             parse("play 1-60 goals/x seek 0 preview").cmd,
-            Ok(Command::Play { addr: a, clip: Some("goals/x".into()), seek: Some(0), mix: None, preview: true, once: false, shape: None })
+            Ok(Command::Play {
+                addr: a,
+                clip: Some("goals/x".into()),
+                seek: Some(0),
+                mix: None,
+                preview: true,
+                once: false,
+                shape: None,
+                transition: None
+            })
         );
         // An entry of the list and what follows it by itself, only by its number (#98).
         assert_eq!(parse("PLAY 1-60 PREVIEW").cmd, Err(Refusal::Bad));
-        let once = Command::Play { addr: a, clip: Some("goals/x".into()), seek: None, mix: Some(500), preview: false, once: true, shape: None };
+        let once = Command::Play {
+            addr: a,
+            clip: Some("goals/x".into()),
+            seek: None,
+            mix: Some(500),
+            preview: false,
+            once: true,
+            shape: None,
+            transition: None,
+        };
         assert_eq!(parse("PLAY 1-60 goals/x once MIX 500").cmd, Ok(once));
         for bad in ["PLAY 1-60 ONCE", "PLAY 1-60 goals/x ONCE PREVIEW", "PLAY 1-60 goals/x ONCE LENGTH 5"] {
             assert_eq!(parse(bad).cmd, Err(Refusal::Bad), "{bad}");

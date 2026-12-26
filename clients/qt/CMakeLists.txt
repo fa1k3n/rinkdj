@@ -101,7 +101,7 @@ qt_add_resources(ovdj_desktop_core "lang" PREFIX "/" BASE ../ovcp-web FILES ../o
 qt_add_resources(ovdj_desktop_core "gametypes" PREFIX "/gametypes" BASE ../ovcp-web/gametypes FILES
     ../ovcp-web/gametypes/index.json ../ovcp-web/gametypes/standard.json
     ../ovcp-web/gametypes/normal-match.json ../ovcp-web/gametypes/f10-poolspel.json
-    ../ovcp-web/gametypes/wrestling.json)
+    ../ovcp-web/gametypes/wrestling.json ../ovcp-web/gametypes/handball.json ../ovcp-web/gametypes/basketball.json)
 
 # The texts in Swedish (#259, DC-110): i18n/ovdj_sv.ts, made into the app. After new texts: cmake --build … -t update_translations.
 find_package(Qt6 6.8 QUIET COMPONENTS LinguistTools)
@@ -131,7 +131,7 @@ qt_add_qml_module(ovdj-desktop
         qml/Hit.qml qml/Toggle.qml qml/Chooser.qml qml/Field.qml qml/Toast.qml
         qml/OvcpTerminal.qml
         qml/OvcpLook.qml qml/OvcpIcon.qml qml/ovcpicons.js qml/splashart.js qml/OvcpPress.qml qml/OvcpCover.qml qml/OvcpPad.qml
-        qml/OvcpRing.qml qml/OvcpSheetRow.qml qml/OvcpSheet.qml qml/OvcpInGame.qml qml/OvcpButton.qml qml/SizeChoice.qml qml/EditInGame.qml qml/ShortcutDialog.qml
+        qml/OvcpRing.qml qml/OvcpSheetRow.qml qml/OvcpSheet.qml qml/OvcpInGame.qml qml/OvcpButton.qml qml/NowBar.qml qml/SizeChoice.qml qml/EditInGame.qml qml/ShortcutDialog.qml
         qml/OvcpFadeCover.qml qml/OvcpScoreTab.qml qml/OvcpBackdrop.qml qml/OvcpTopBar.qml qml/OvcpNav.qml qml/OvcpScoreEditor.qml qml/OvcpPlanningView.qml qml/OvcpTimeline.qml qml/LanePlayer.qml qml/Transport.qml qml/OvcpBin.qml qml/LaneBar.qml qml/PlayingMark.qml qml/Splash.qml qml/LaneMode.qml qml/LaneModes.qml qml/LanePfl.qml qml/HandOverSetup.qml qml/LaneThen.qml qml/LocalPlayBar.qml qml/HandOverPop.qml qml/Rows.qml qml/LaneGroups.qml qml/GroupHead.qml qml/BusButton.qml qml/HoverTip.qml qml/OvcpMixerView.qml qml/MixerStrip.qml qml/BusAdd.qml qml/OvcpMediaView.qml qml/OvcpSessionsView.qml
         qml/OvcpSettingsView.qml qml/AutomationView.qml qml/PlayersList.qml qml/WhoScored.qml qml/AdminPanels.qml qml/ControllersTab.qml qml/DeckPanels.qml qml/ControllerPanels.qml qml/ShuttlePanels.qml qml/ShuttleScroll.qml qml/GameFormat.qml qml/GameTypesPanel.qml qml/GameTypePreview.qml qml/OvrGamePanel.qml qml/LaneChip.qml qml/DeckEditor.qml
         qml/Tour.qml qml/tour.js

@@ -885,6 +885,31 @@ All lanes are equal: any lane can hand over to any other (`LANE SET 1-60 THEN 1-
 - A press while the lane plays starts nothing. Each lane is stopped by itself. A lane's own `WITH` counts only when it is pressed
   itself, and not for `PLAY ch-layer clip`.
 
+## Transitions (#419)
+
+How a press goes over from what plays, as on a video mixer: a transition is armed, and every press uses it until another is
+armed. One for the whole server. `CUT` at every start; it is not in sessions or game types.
+
+| Command | Reply |
+|---|---|
+| `TRANSITION` | `201 {"kind":"cut"}`, `{"kind":"crossfade","length":4000}` or `{"kind":"beat","beats":8,"length":4000,"lanes":["1-60"]}`: `lanes` are those whose next song would meet what plays now on the beat |
+| `TRANSITION ARM CUT\|CROSSFADE [ms]\|BEAT [n] [MIX ms]` | `202`. 4000 ms and 8 beats without a number; at most 60000 ms and 64 beats (`403`). A read-only screen reads and does not arm |
+| `PLAY ch-layer [clip] … TRANSITION CUT\|CROSSFADE [ms]\|BEAT [n] [MIX ms]\|ARMED` | that play only, and last on the line. `403` with `MIX` or `PREVIEW` |
+
+`101 TRANSITION` has the same body, when it is another; `"transition"` is in the state (`INFO`, `SUBSCRIBE STATE`).
+
+- **Who uses what is armed:** `PLAY ch-layer` from a screen or a deck, the press. A `PLAY` with a song's name, a script's play, and
+  a `PLAY` with a `MIX` of its own do not: a goal song by OVR is not made soft by a crossfade that somebody armed.
+- **Only over a song that is heard on the same bus.** With nothing playing the new song starts at once.
+- `CUT` is a `PLAY` as it always was: the new song at once, what it covers out in 0.8 s.
+- `CROSSFADE` is as `MIX ms`. Two Spotify songs dip.
+- `BEAT` meets as a hand-over does (see Hand-over): the new song may come in a moment later and in the same place of the bar
+  (`"in"` in `PLAY`). When the beats are not known, the tempos are too far apart, one is on Spotify or the lane starts others too
+  (`WITH`), it is the crossfade.
+- **The way back:** what came in with a crossfade or on the beat gives way to the song it covered in a crossfade as long, before its
+  end (at most half of it). That goes by how it came in, not by what is armed then. When it is stopped, or a hand-over (`THEN`) or an
+  own `FADE` is set, that counts.
+
 ## Automation (#335)
 
 Lua scripts in the engine: they hear what happens and send commands, also with no screen connected. A **script** is a file; an
@@ -951,6 +976,7 @@ songs follow files that are renamed.
 | `after(ms, fn)` | calls `fn` once, later |
 | `send("PLAY 1-20")` | any command below; gives `true` and what it answered, or `false` and the refusal |
 | `play(lane, {clip=, from=, mix=, once=})`, `stop(lane)`, `fade(lane, s)`, `pause(lane)`, `resume(lane)` | the same as the commands; seconds |
+| `transition()`, `arm({kind = "crossfade", length = 4})` | how the next press goes over, and to arm it (see Transitions): also `{kind = "cut"}` and `{kind = "beat", beats = 8, length = 4}`, or only the word. `play(lane, {transition = "beat"})` uses one for that play and leaves what is armed; `"armed"` uses the armed one. Without it a script's play is a cut, whatever is armed |
 | `handover(from, to, "crossfade", s)`, `handover(from, to, "beat", n)` | `PLAY from THEN to …` |
 | `announce(true)` | lowers every bus of the arena, as for an announcement; `false` brings them back |
 | `state()` | `lanes["1-20"]` (`bus`, `state`, `clip`, `title`, `position`, `length`, `left`, `next`), `score`, `period`, `overtime`, `clock`, `left`, `running`, `final`, `home`, `away`, `periods`, `intermission` (as the game's format has it), `penalties` (those running: `side`, `number`, `minutes`, `left`, `ends`); seconds. `wall` is the time of day in seconds, and `start` when the game followed begins, `"18:45"`, when OVR has it and it is today |
@@ -965,6 +991,7 @@ songs follow files that are renamed.
 | `song_end` | `lane`, `clip`, `title` and `why`: `finished`, `stopped`, `covered` (by another lane), `replaced` (by another song in its lane), or a failure |
 | `lane_start`, `lane_stop` | `lane`: it is heard from now on, or no longer |
 | `pressed` | `lane`: a screen or a deck pressed it (`PLAY lane`) |
+| `transition_armed` | `kind`, `length` (s), `beats`: another transition than before is armed |
 | `goal` | `side` (`home`, `away`), `score`, and `number`, who scored, when OVR says it with the goal. Only from OVR, once each; not those from before the game was followed |
 | `penalty` | `side`, `team`, `number`, `minutes`; as `goal` |
 | `period_start`, `period_end` | `period`, `overtime`; at the end also `last` (the last of the format, or overtime), `final` (the game is over) and `score`. By OVR or by hand |
@@ -1029,6 +1056,10 @@ with a start point (`seek`, ms) when not 0. `then` and `with` (#220) may only na
 `handball`, `basketball`, `wrestling` and `hall` (any other in a hall), and a plain background for the rest. A server from before
 #441 refuses a file with it.
 
+`"game"` in the file (#454) is how the game is played, as in `MATCH FORMAT`: `{"name":"Handball","periods":2,"length":"30:00",
+"intermission":"10:00","overtime":"none","shootout":false}`. Loading the file sets it. A file without it leaves the format as it is, but
+when its sport is another than that of the game type before it: then the format is the server's first (Seniors).
+
 **A plan made at home (#179).** While a venue is planned for (`VENUE`), `GAMETYPE GET` also writes `"venue"`, its name, and
 `"songs"`, what each song of the lanes is and what the DJ set for it:
 
@@ -1069,7 +1100,8 @@ played and loaded again next week. Loading what GET gave gives the same lanes an
 The package ships game types in `/usr/share/ovdj/gametypes/` (the web screen's `gametypes/` too, listed in
 `index.json`): `standard.json`, the lanes of a normal match (the ones built in before #47 and the session files'
 `setup standard`, with colours and icons, and LOOP ON for every lane, so that none runs out of songs in a game, #428), and the examples `normal-match.json` and
-`f10-poolspel.json`, and `wrestling.json`, a show of professional wrestling (#453). `index.json` can hold a game type's Swedish names (`"sv"`):
+`f10-poolspel.json`, `wrestling.json`, a show of professional wrestling (#453), `handball.json` (#454) and
+`basketball.json` (#455). `index.json` can hold a game type's Swedish names (`"sv"`):
 a screen puts them in before it loads the file. A server with no lanes is set up by loading one; the web screen offers the standard one.
 
 Each lane's state in `SUBSCRIBE` and `INFO` also says how long it is and how much is left (#135), in ms:
@@ -1323,7 +1355,7 @@ Commands (all on topic MATCH):
 | `MATCH SET [SCORE h a] [HOME h] [AWAY a] [PERIOD p] [CLOCK mm:ss] [RUN ON\|OFF] [HOMENAME "x"] [HOMECODE x] [AWAYNAME "x"] [AWAYCODE x]` | `202`, whatever feeds the match. While an adapter feeds the game time a change holds until its next report. The team names by hand: see "Teams by hand". `RUN ON` starts the clock by hand (#414): it goes on by itself to the period's end, and stands then. A stop keeps the part of a second that has gone, `RUN ON` while it goes changes nothing, and a clock past the period's end is brought back to it. After a restart of the server it goes on with the time that passed added, or stands at the period's end when that has passed, and a `WARNING` says which (#459). `MATCHINFO` has `running` when it starts, stops and ends, and a screen counts on from `clock` in between. After that `PERIOD p` puts it at the start of that period, standing |
 | `MATCH FORMAT` | (#289) `201` and `{"format":{…},"formats":[…]}`: how this game is played, and every format there is |
 | `MATCH FORMAT USE "name"` | `202`: this game is played so. `404` for no such format |
-| `MATCH FORMAT SAVE "name" PERIODS n LENGTH mm:ss [INTERMISSION mm:ss] [OVERTIME NONE\|OPEN\|mm:ss] [SHOOTOUT ON\|OFF]` | `202`: the venue's own, made or changed, and used for this game. 1 to 3 periods. `403` for one of the server's own names or a time out of range |
+| `MATCH FORMAT SAVE "name" PERIODS n LENGTH mm:ss [INTERMISSION mm:ss] [OVERTIME NONE\|OPEN\|mm:ss] [SHOOTOUT ON\|OFF]` | `202`: the venue's own, made or changed, and used for this game. 1 to 4 periods. `403` for one of the server's own names or a time out of range |
 | `MATCH FORMAT REMOVE "name"` | `202`; a game that is played so goes on so. `403` for one of the server's own |
 | `MATCH GAME id` / `MATCH GAME OFF` | `202`: choose this game on OVR, or none (its data goes too); another game starts from nothing (see `MATCHGAME`) |
 | `MATCH GAMETIME OVR` / `MATCH GAMETIME OFF` | `202`: OVR feeds the game time, or nothing does (it goes on by hand from what it was); `501` for OVR on a server built without `ovr` |

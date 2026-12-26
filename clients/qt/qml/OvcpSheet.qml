@@ -13,9 +13,12 @@ Item {
     readonly property string tab: s.tab || ""
     /// The stage it sits in (for its height).
     property Item stage: parent
-    readonly property int stripH: 38
+    readonly property int stripH: 32
+    /// The bar at the bottom of the page (#419) is under an open sheet, whose top stays where it is.
+    property int under: 0
     // open: the strip and the paper together are the sheet's height, as on the web screen
-    height: mode === "collapsed" ? stripH + 5 : mode === "max" ? stage.height : (s, OvcpGame.sheetHeight(stage.height, Window.window ? Window.window.height : 800)) // `s`: asked again when its handle is dragged
+    readonly property int whole: mode === "collapsed" ? stripH : mode === "max" ? stage.height : (s, OvcpGame.sheetHeight(stage.height, Window.window ? Window.window.height : 800)) // `s`: asked again when its handle is dragged
+    height: whole - (mode === "collapsed" ? 0 : under)
 
     component Tab: Rectangle {
         id: t
@@ -27,7 +30,7 @@ Item {
         readonly property bool on: sheet.tab === tabName
         objectName: "ovcp-tab-" + tabName
         property string text: label
-        width: row.implicitWidth + 30; height: on ? 36 : 34
+        width: row.implicitWidth + 30; height: on ? 31 : 29
         anchors.bottom: parent.bottom
         radius: 9
         color: on ? OvcpLook.paper : OvcpLook.brown
@@ -94,7 +97,7 @@ Item {
             Column { anchors.centerIn: parent; spacing: 3
                 Rectangle { width: grip.width * .4; height: 2; radius: 1; color: "#b8aa80" } Rectangle { width: grip.width * .4; height: 2; radius: 1; color: "#b8aa80" } }
             MouseArea { anchors.fill: parent; cursorShape: Qt.SizeVerCursor; property real y0; property int h0
-                onPressed: (m) => { y0 = mapToItem(null, m.x, m.y).y; h0 = sheet.height }
+                onPressed: (m) => { y0 = mapToItem(null, m.x, m.y).y; h0 = sheet.whole }
                 onPositionChanged: (m) => OvcpGame.setSheetHeight(Math.round(h0 - (mapToItem(null, m.x, m.y).y - y0))) }
         }
         OvcpScoreTab {
@@ -107,7 +110,7 @@ Item {
         Rectangle {
             id: ctl
             anchors.right: parent.right; anchors.rightMargin: 20; anchors.bottom: parent.bottom
-            height: 34; width: ctlRow.implicitWidth + 20; radius: 9
+            height: 30; width: ctlRow.implicitWidth + 20; radius: 9
             color: OvcpLook.brown; border.color: OvcpLook.brownline
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 10; color: parent.color }
             Row {
@@ -135,7 +138,7 @@ Item {
         // the top edge drags too
         MouseArea { visible: sheet.mode === "open"; width: parent.width; height: 7; y: -3; z: 5; cursorShape: Qt.SizeVerCursor
             property real y0; property int h0
-            onPressed: (m) => { y0 = mapToItem(null, m.x, m.y).y; h0 = sheet.height }
+            onPressed: (m) => { y0 = mapToItem(null, m.x, m.y).y; h0 = sheet.whole }
             onPositionChanged: (m) => OvcpGame.setSheetHeight(Math.round(h0 - (mapToItem(null, m.x, m.y).y - y0))) }
 
         // Events

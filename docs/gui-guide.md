@@ -187,7 +187,6 @@ Found by reading the code and in the acceptance test.
 
 | What | Section | Issue |
 |---|---|---|
-| Pause, Stop music and Stop now are only on In-game, apart from each other, and there is no bar | 1 | #419 |
 | A lane's five switches under its name are 26 × 23 px to press; a low lane has no room for more | 2 | #422 |
 | Songs, lanes and what is drawn on a wave are moved by the mouse or a finger only | 7 | #422 |
 

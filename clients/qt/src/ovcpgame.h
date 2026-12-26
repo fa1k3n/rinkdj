@@ -76,8 +76,8 @@ class OvcpGame : public QObject {
     /// What the server last warned of in plain words (#218), until it is closed.
     Q_PROPERTY(QString warning READ warning NOTIFY changed)
     Q_PROPERTY(bool listening READ listening NOTIFY changed)
-    /// Hand over (#220): {can (a press does it), says ("To Break music, on the beat", or why not), onBeat, to, cmd}.
-    Q_PROPERTY(QVariantMap handover READ handover NOTIFY changed)
+    /// How the next press goes over from what plays (#419), as the server says it: {kind, length (ms), beats, lanes}.
+    Q_PROPERTY(QVariantMap transition READ transition NOTIFY changed)
 
 public:
     explicit OvcpGame(OvcpClient *client, QObject *parent = nullptr);
@@ -86,16 +86,18 @@ public:
     bool wasUp() const { return m_wasUp; }
     KeyedModel *pads() { return &m_pads; }
     KeyedModel *buttons() { return &m_buttons; }
-    int gridRows() const { return Shortcuts::rows(shortcutList()); }
+    int gridRows() const { return Shortcuts::rows(shortcutList()) / 2; }
     KeyedModel *events() { return &m_events; }
     KeyedModel *lineup() { return &m_lineup; }
     /// The shortcut that shows this lane; empty for none.
     QVariantMap padOf(const QString &addr) const;
     QVariantMap now() const { return m_now; }
     QVariantMap score() const { return m_score; }
-    QVariantMap handover() const;
-    /// The song that plays goes over to the other lane now.
-    Q_INVOKABLE void handOver();
+    QVariantMap transition() const { return m_transition.toVariantMap(); }
+    /// "cut", "crossfade 4000", "beat 8", or "next" in turn: what every press uses until another is armed.
+    void arm(const QString &how, const QString &key = "arm");
+    /// Whether it is what is armed: a crossfade of a length that no shortcut has is every crossfade's.
+    bool armed(const QString &how) const;
     /// This lane hands over now (#273), when it plays and has another to go to.
     bool canHandOver(const QString &addr) const;
     void handOverFrom(const QString &addr);
@@ -239,6 +241,7 @@ public:
     Q_INVOKABLE void space();
     /// The song of `addr` that was stopped and still fades out, else nothing (#266).
     QString leaving(const QString &addr) const;
+    QString howOver(const QString &addr) const;
     /// A click on a Game sheet row: strikes it through (MATCH READ for an event, a mark here for a line-up row).
     Q_INVOKABLE void clickRow(const QString &key);
     /// A struck row held 3 s: undone.
@@ -424,6 +427,7 @@ private:
     QString musicChannel() const;
     QJsonObject m_points;
     QString m_sport;
+    QJsonObject m_transition;
     QJsonObject m_gains;
     QJsonObject m_sponsors;
     QJsonObject m_levels;

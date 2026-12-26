@@ -58,7 +58,8 @@ The standard layout of 8 × 4 keys:
 
     0  1  2  3  4  5  6  7    lane pads: by channel (group), the highest layer first
     8  9 10 11 12 13 14 15    Stop music, Pause/Resume, Announce | now playing: lane, title, time left | – | Stop now
-    16 … 31                   more lane pads
+    16 … 23, 27 … 31          more lane pads
+    24 25 26                  the transitions: Cut, Crossfade, On the beat (#419)
 
 With the standard game type the top row is Home goal, Away goal, Penalty, Power play, Break music and
 Intermission, and Crowd SFX starts the third row. A lane key shows the lane's own colour
@@ -73,6 +74,7 @@ before. The keys are worked out from the server's state only, never from the dec
 | Stop now | The same with `MIX 0`; set apart at the end of the row |
 | Pause / Resume | `PAUSE` or `RESUME` of the top lane that plays (never a toggle) |
 | Announce | `MIXER c DUCK 0.20 300` on every channel; lit while ducked, and then `MIXER c DUCK 1.0 800` |
+| Cut, Crossfade, On the beat | `TRANSITION ARM CUT`, `CROSSFADE 4000`, `BEAT 8`; the armed one is lit. "The next in turn" goes through the three |
 | Commands | Its own OVCP lines, in order |
 
 Without the
@@ -87,7 +89,7 @@ reads it (`ovcp/README.md`), plus `client`, which is this app's alone and never 
 `{"pads": [{"lane": "1-60"}, {"lane": "1-25", "show": false}], "buses": [1, 2]}`, the pads' order on the screen, those not
 shown in In-game and on the Stream Deck, and the buses shown (all without `buses`).
 
-In-game is the OVCP screen in the reference look of the approved mockups (`design/ux/14-*.png`), with the behaviour of the web screen (`clients/ovcp-web`, requirements/05-rw-ovcp-web.md). It has the score bar, now playing, the shortcuts, Announce, Stop music, Stop now, and the Game sheet dock with events and line-ups from OVR. Requirements DC-21 to DC-36. The Set list, Media, Sessions and Settings (`OvcpViews`, `src/ovcpviews.*`, and `Ovcp*View.qml`) keep the app's own look and talk OVCP too (DC-37 to DC-49); Settings › Game type is `OvcpGameTypes`. There is no Deck view: the Stream Deck shows its keys on the deck itself.
+In-game is the OVCP screen in the reference look of the approved mockups (`design/ux/14-*.png`), with the behaviour of the web screen (`clients/ovcp-web`, requirements/05-rw-ovcp-web.md). It has the score bar, now playing, the shortcuts, Announce, the transitions, and the Game sheet dock with events and line-ups from OVR. Requirements DC-21 to DC-36. The Set list, Media, Sessions and Settings (`OvcpViews`, `src/ovcpviews.*`, and `Ovcp*View.qml`) keep the app's own look and talk OVCP too (DC-37 to DC-49); Settings › Game type is `OvcpGameTypes`. Under every page, while something is heard, is the bar with Pause, Stop music and Stop now (`NowBar.qml`, #419). There is no Deck view: the Stream Deck shows its keys on the deck itself.
 
 - `OvcpGame` (`src/ovcpgame.*`) is the screen's model on `OvcpClient`: what it shows, from the server's state and events only, and what its presses send. A press with no reply in 3 s is marked "Not delivered"; pressed again, it goes with the same REQ id. The rules are in `src/ovcprules.*`, the same as the web screen's.
 - Its lists are `KeyedModel`s (`src/keyedmodel.*`). Rows are kept across updates, so a tap is never lost to a redraw (#12).

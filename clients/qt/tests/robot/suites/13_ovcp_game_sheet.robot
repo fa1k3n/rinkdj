@@ -31,9 +31,9 @@ Property Should Be
     ${v}=    Get Property    ${name}    ${prop}
     Should Be Equal As Strings    ${v}    ${expected}
 
-Stop Now Should Be Whole
-    ${y}=    Get Property    ovcp-stopnow    y
-    ${h}=    Get Property    ovcp-stopnow    height
+The Transitions Should Be Whole
+    ${y}=    Get Property    ovcp-cut    y
+    ${h}=    Get Property    ovcp-cut    height
     ${room}=    Get Property    ovcp-pads    height
     Should Be True    ${h} >= 44 and ${y} + ${h} <= ${room} + 0.5
 
@@ -49,15 +49,28 @@ The Score Bar Shows The Game From OVR
     Text Should Contain    ovcp-sheet-live    Updated
     Take Screenshot    in-game-1366x768
 
-Stop Now Is Whole Whatever The Sheet Leaves
-    [Documentation]    #261: Stop now went in under the sheet once.
+The Lowest Row Is Whole Whatever The Sheet Leaves
+    [Documentation]    #261: Stop now, which was there, went in under the sheet once.
     [Tags]    DC-24
     FOR    ${w}    ${h}    IN    1366    768    1366    840    1920    1080    1280    720
         Resize Window    ${w}    ${h}
-        Wait Until Keyword Succeeds    2s    0.1s    Stop Now Should Be Whole
+        Wait Until Keyword Succeeds    2s    0.1s    The Transitions Should Be Whole
         Take Screenshot    stop-now-${w}x${h}
     END
     Resize Window    1366    768
+
+The Bar Is Under The Open Sheet, Whose Newest Event Stays In Sight
+    [Tags]    DC-164
+    ${top}=    Get Property    ovcp-events    height
+    Click    ovcp-pad-1-20
+    Should Be Visible    now-bar
+    ${now}=    Get Property    ovcp-events    height
+    Should Be True    ${now} == ${top} - 52
+    Item Property Should Be    ovcp-events    atYEnd    true
+    Take Screenshot    now-bar-sheet
+    Click    ovcp-stopnow
+    Should Not Be Visible    now-bar
+    Item Property Should Be    ovcp-events    atYEnd    true
 
 The Screen At Each Size
     [Tags]    DC-23    DC-27    DC-32
