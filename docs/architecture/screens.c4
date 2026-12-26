@@ -92,14 +92,14 @@ model {
       drawing = component 'Landscape, meter, beat and covers' {
         description 'What moves with the sound, from the engine\'s SPECTRUM and beats'
         metadata {
-          paths ['clients/qt/src/landscape', 'clients/qt/src/levelmeter', 'clients/qt/src/pulse', 'clients/qt/src/ovcpart']
+          paths ['clients/qt/src/landscape', 'clients/qt/src/levelmeter', 'clients/qt/src/pulse', 'clients/qt/src/ovcpart', 'clients/qt/src/covers']
         }
       }
 
       settings = component 'Settings and language' {
         description 'What this computer remembers, and Swedish or English'
         metadata {
-          paths ['clients/qt/src/settings', 'clients/qt/src/language', 'clients/qt/src/util', 'clients/qt/src/names', 'clients/qt/src/words']
+          paths ['clients/qt/src/settings', 'clients/qt/src/language', 'clients/qt/src/util', 'clients/qt/src/names', 'clients/qt/src/words', 'clients/qt/src/deckmodels']
         }
       }
 
@@ -164,8 +164,7 @@ model {
       deskSound -[shares]-> client 'has the address and the token of'
       localPlay -> client 'sees that the box is gone from'
       catcher -> planning 'hands the sign-in\'s address to'
-      settings -[shares]-> deck 'has the sizes and keys there are of'
-      gameTypes -[shares]-> deck 'has the sizes and keys there are of'
+      deck -[shares]-> gameTypes 'gives its keys as asked for by'
       controllers -[shares]-> deck 'share the USB library with'
       deskSound -[shares]-> settings 'has the chosen output and microphone of'
       localPlay -[shares]-> settings 'has the chosen songs of'
@@ -177,7 +176,6 @@ model {
       client -[shares]-> settings 'has the language of'
       catcher -[shares]-> settings 'has the names of'
       deck -[shares]-> drawing 'has the beat of'
-      settings -[shares]-> client 'has the engine\'s address for'
       testPort -> pages 'presses and reads'
     }
 

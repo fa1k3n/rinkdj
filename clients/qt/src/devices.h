@@ -19,9 +19,6 @@ struct Plugged {
 
 namespace Devices {
 inline const QStringList Kinds{"deck", "midi", "shuttle"};
-/// All that are plugged in now, also those in use here. `problem`: why none of this kind can be used on this computer, in words.
-/// May be called on any thread, but for kinds that are in memory (FakeBus).
-QList<Plugged> found(const QString &kind, QString *problem = nullptr);
 /// The serial number to show: "" when it has none of its own.
 QString shown(const QString &serial);
 

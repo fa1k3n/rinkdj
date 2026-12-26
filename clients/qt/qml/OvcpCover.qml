@@ -15,7 +15,7 @@ Image {
     // the cover's address: read again when the server tells of new titles or covers
     readonly property string art: (Ovcp.tracksRev, song && AppSettings.covers ? Ovcp.trackArt(song) : "")
     // the real cover is here (asks for it the first time), and shown
-    readonly property bool real: (Ovcp.artRev, art !== "" && Ovcp.artReady(art))
+    readonly property bool real: (Covers.rev, art !== "" && Covers.ready(art))
     width: side
     height: side
     // Cover art off in Setup (DC-11): no cover anywhere, whatever draws one

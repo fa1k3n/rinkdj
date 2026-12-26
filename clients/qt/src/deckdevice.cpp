@@ -1,7 +1,6 @@
 #include "deckdevice.h"
 
-#include "deckkeys.h"
-#include "deckrender.h"
+#include "deckmodels.h"
 #include "hid.h"
 
 #include <QBuffer>
@@ -85,6 +84,13 @@ QList<Plugged> HidDeck::found(QString &problem) {
     }
     Hid::end();
     return all;
+}
+
+QByteArray HidDeck::picture(const QString &model, const QImage &image) {
+    for (const Hw &h : Known)
+        if (h.model == model)
+            return native(image, h, Deck::model(model).px);
+    return {};
 }
 
 HidDeck::HidDeck(const QString &serial, QObject *parent) : DeckDevice(parent), m_serial(serial) {

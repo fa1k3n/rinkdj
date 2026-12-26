@@ -1,9 +1,6 @@
 #include "devices.h"
 
-#include "deckdevice.h"
-#include "deckkeys.h"
-#include "mididevice.h"
-#include "shuttledevice.h"
+#include "deckmodels.h"
 
 #include <QHash>
 #include <QMutex>
@@ -16,19 +13,6 @@ QMutex lock;
 QHash<QString, QString> held; // by kind and place; guarded by lock
 QString key(const QString &kind, const QString &place) { return kind + '\n' + place; }
 } // namespace
-
-QList<Plugged> found(const QString &kind, QString *problem) {
-    QString none;
-    QString &why = problem ? *problem : none;
-    if (FakeBus::fakes(kind)) {
-        QList<Plugged> all;
-        for (const Plugged &p : FakeBus::bus().all())
-            if (p.kind == kind)
-                all << p;
-        return all;
-    }
-    return kind == "deck" ? HidDeck::found(why) : kind == "midi" ? SystemMidi::found(why) : kind == "shuttle" ? HidShuttle::found(why) : QList<Plugged>();
-}
 
 QString shown(const QString &serial) {
     const QString own = serial.section('/', -1).section('#', 0, 0);

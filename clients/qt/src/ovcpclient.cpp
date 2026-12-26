@@ -1,6 +1,5 @@
 #include "ovcpclient.h"
 #include "language.h"
-#include "ovcpart.h"
 #include "ovcpline.h"
 
 #include <utility>
@@ -71,7 +70,6 @@ OvcpClient::OvcpClient(QObject *parent) : QObject(parent), m_name(defaultName())
     setAddress(QString("127.0.0.1:%1").arg(DefaultPort));
     m_retry.setSingleShot(true);
     connect(&m_retry, &QTimer::timeout, this, &OvcpClient::open);
-    connect(ArtCache::instance(), &ArtCache::changed, this, &OvcpClient::artChanged);
     m_ping.setInterval(5000);
     m_factsSoon.setSingleShot(true);
     m_factsSoon.setInterval(1000);
@@ -114,28 +112,6 @@ void OvcpClient::leave() {
     m_socket.abort();
 }
 
-bool OvcpClient::parseAddress(const QString &text, QString *host, quint16 *port) {
-    const QString t = text.trimmed();
-    QString h = t;
-    quint16 p = DefaultPort;
-    const qsizetype colon = t.lastIndexOf(':');
-    if (colon >= 0) {
-        bool ok = false;
-        const uint v = t.mid(colon + 1).toUInt(&ok);
-        if (!ok || v == 0 || v > 65535)
-            return false;
-        h = t.left(colon);
-        p = quint16(v);
-    }
-    if (h.isEmpty() || h.contains(':') || h.contains('/') || h.contains(' '))
-        return false;
-    if (host)
-        *host = h;
-    if (port)
-        *port = p;
-    return true;
-}
-
 QString OvcpClient::defaultName() {
     QString host = QHostInfo::localHostName().section('.', 0, 0).toLower();
     host.removeIf([](QChar c) { return !(c.isLetterOrNumber() || c == '-' || c == '_'); });
@@ -145,7 +121,7 @@ QString OvcpClient::defaultName() {
 void OvcpClient::setAddress(const QString &address) {
     QString host;
     quint16 port;
-    if (!parseAddress(address, &host, &port))
+    if (!Util::parseAddress(address, &host, &port))
         return;
     const QString a = QString("%1:%2").arg(host).arg(port);
     if (a == m_address)
@@ -565,7 +541,6 @@ void OvcpClient::applyEvent(const QString &name, QJsonObject body) {
         refreshFacts();
         refreshTracks();
     } else if (name == "MEDIA") {
-        m_thumbs.clear(); // a file may have a cover now
         refreshClips();
         // a streaming track among them: its cover was found later (#82)
         for (const QJsonValue &v : body.value("added").toArray())
@@ -747,21 +722,3 @@ QList<QPair<QString, QString>> OvcpClient::matchEvents() const {
 QString OvcpClient::trackArt(const QString &clip) const {
     return m_clipLen.contains(clip) && !isStreaming(clip) ? "clip:" + clip : m_tracks.value(clip).art;
 }
-
-bool OvcpClient::artReady(const QString &url) {
-    ArtCache *cache = ArtCache::instance();
-    if (!url.startsWith("clip:"))
-        return cache->ready(url);
-    if (!cache->image(url).isNull())
-        return true;
-    if (!connected() || m_thumbs.contains(url))
-        return false;
-    m_thumbs.insert(url); // once: a file without one keeps its made-up cover
-    request("THUMBNAIL RETRIEVE " + OvcpLine::quote(url.mid(5)), [url](const OvcpMessage &m) {
-        if (m.ok())
-            ArtCache::instance()->put(url, QByteArray::fromBase64(m.body.value(0).toLatin1()));
-    });
-    return false;
-}
-
-int OvcpClient::artRev() const { return ArtCache::instance()->rev(); }

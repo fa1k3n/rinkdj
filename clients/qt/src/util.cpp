@@ -120,3 +120,25 @@ void Util::followMotion() {
     set(true);
 #endif
 }
+
+bool Util::parseAddress(const QString &text, QString *host, quint16 *port) {
+    const QString t = text.trimmed();
+    QString h = t;
+    quint16 p = OvcpPort;
+    const qsizetype colon = t.lastIndexOf(':');
+    if (colon >= 0) {
+        bool ok = false;
+        const uint v = t.mid(colon + 1).toUInt(&ok);
+        if (!ok || v == 0 || v > 65535)
+            return false;
+        h = t.left(colon);
+        p = quint16(v);
+    }
+    if (h.isEmpty() || h.contains(':') || h.contains('/') || h.contains(' '))
+        return false;
+    if (host)
+        *host = h;
+    if (port)
+        *port = p;
+    return true;
+}

@@ -2,6 +2,8 @@
 // One controller the user added in Setup › Controllers (#435), and all that is set for it: a Stream Deck's look and keys, what a
 // MIDI controller's or a ShuttlePRO's controls do, its name, and whether it is used. Kept by Controls, in the app's settings.
 
+#include "ovcpgametypes.h"
+
 #include <QJsonObject>
 #include <QObject>
 #include <QSize>
@@ -10,7 +12,7 @@
 
 struct Plugged;
 
-class Control : public QObject {
+class Control : public QObject, public OvcpGameTypes::DeckKeys {
     Q_OBJECT
     Q_PROPERTY(int id READ id CONSTANT)
     Q_PROPERTY(QString kind READ kind CONSTANT)
@@ -39,7 +41,7 @@ public:
     int id() const { return m_kept["id"].toInt(); }
     QString kind() const { return m_kept["kind"].toString(); }
     /// What it is known by (Plugged::serial). "": it was set before there was a list, and is the first of its kind that is found.
-    QString serial() const { return m_kept["serial"].toString(); }
+    QString serial() const override { return m_kept["serial"].toString(); }
     QString shownSerial() const;
     QString device() const { return m_kept["device"].toString(); }
     QString model() const { return m_kept["model"].toString(); }
@@ -65,16 +67,17 @@ public:
     int meter() const { return qBound(0, m_kept["meter"].toInt(), 8); }
     void setMeter(int row);
     /// The deck editor's grid, columns × rows; empty (not chosen): as the deck.
-    QSize size() const;
-    void setSize(const QSize &size);
+    QSize size() const override;
+    void setSize(const QSize &size) override;
     /// What the grid's keys do as set in the editor: "column,row" → a Deck::Binding's JSON, also for keys a smaller grid leaves
     /// out. Empty: the standard layout.
-    QJsonObject keys() const { return m_kept["keys"].toObject(); }
-    void setKeys(const QJsonObject &keys);
+    QJsonObject keys() const override { return m_kept["keys"].toObject(); }
+    void setKeys(const QJsonObject &keys) override;
     /// A model's layout from before there was one grid (#88): a function per key.
     QStringList layoutBefore(const QString &model) const;
     /// The standard layout again.
-    void clearKeys();
+    void clearKeys() override;
+    bool fromBefore() const override;
 
     /// A MIDI controller's layout (Controller::layoutOf).
     QJsonObject layout() const { return m_kept["layout"].toObject(); }

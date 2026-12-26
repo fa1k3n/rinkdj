@@ -43,6 +43,8 @@ public:
     explicit HidDeck(const QString &serial, QObject *parent = nullptr);
     /// The decks plugged in now. On any thread.
     static QList<Plugged> found(QString &problem);
+    /// A key's picture as this model takes it; empty for a model not known.
+    static QByteArray picture(const QString &model, const QImage &image);
     ~HidDeck() override;
     bool connected() const override { return m_connected; }
     QString model() const override;

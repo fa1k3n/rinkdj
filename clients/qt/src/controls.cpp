@@ -1,11 +1,15 @@
 #include "controls.h"
 
 #include "controller.h"
+#include "deckdevice.h"
+#include "mididevice.h"
 #include "ovcpclient.h"
 #include "ovcpgame.h"
+#include "ovcpgametypes.h"
 #include "pulse.h"
 #include "settings.h"
 #include "shuttle.h"
+#include "shuttledevice.h"
 #include "streamdeck.h"
 
 #include <QJsonArray>
@@ -13,6 +17,23 @@
 #include <algorithm>
 #include <memory>
 #include <utility>
+
+namespace {
+/// All of a kind that are plugged in now, also those in use here. `problem`: why none of it can be used on this computer, in words.
+/// On any thread, but for kinds that are in memory (FakeBus).
+QList<Plugged> pluggedIn(const QString &kind, QString *problem = nullptr) {
+    QString none;
+    QString &why = problem ? *problem : none;
+    if (FakeBus::fakes(kind)) {
+        QList<Plugged> all;
+        for (const Plugged &p : FakeBus::bus().all())
+            if (p.kind == kind)
+                all << p;
+        return all;
+    }
+    return kind == "deck" ? HidDeck::found(why) : kind == "midi" ? SystemMidi::found(why) : kind == "shuttle" ? HidShuttle::found(why) : QList<Plugged>();
+}
+} // namespace
 
 QObject *Controls::One::driver() const { return deck ? static_cast<QObject *>(deck) : midi ? static_cast<QObject *>(midi) : shuttle; }
 
@@ -49,6 +70,15 @@ Controls::~Controls() {
         m_finder->wait();
         delete m_finder;
     }
+}
+
+void Controls::setGameTypes(OvcpGameTypes *types) {
+    types->setDecks([this] {
+        const QList<Control *> all = decks();
+        return QList<OvcpGameTypes::DeckKeys *>(all.begin(), all.end());
+    });
+    connect(this, &Controls::decksChanged, types, &OvcpGameTypes::decksChanged);
+    connect(this, &Controls::deckAdded, types, &OvcpGameTypes::deckAdded);
 }
 
 void Controls::start() {
@@ -192,7 +222,7 @@ void Controls::look() {
     QList<Plugged> here;
     QStringList real;
     for (const QString &kind : wanted())
-        FakeBus::fakes(kind) ? void(here << Devices::found(kind)) : void(real << kind);
+        FakeBus::fakes(kind) ? void(here << pluggedIn(kind)) : void(real << kind);
     if (real.isEmpty())
         return seen(here, {});
     struct Seen {
@@ -203,7 +233,7 @@ void Controls::look() {
     m_finder = QThread::create([real, is] {
         for (const QString &kind : real) {
             QString problem;
-            is->all << Devices::found(kind, &problem);
+            is->all << pluggedIn(kind, &problem);
             if (!problem.isEmpty())
                 is->problems << problem;
         }

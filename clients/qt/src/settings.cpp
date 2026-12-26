@@ -6,8 +6,8 @@
 
 #include <QDir>
 
-#include "deckkeys.h"
-#include "ovcpclient.h"
+#include "deckmodels.h"
+#include "util.h"
 
 #include <QFile>
 #include <QJsonDocument>
@@ -237,7 +237,7 @@ void Settings::controllersFromBefore() {
 void Settings::setOvcpAddress(const QString &address) {
     QString host;
     quint16 port = 0;
-    if (!ovcpValid(address) || !OvcpClient::parseAddress(address.trimmed(), &host, &port))
+    if (!ovcpValid(address) || !Util::parseAddress(address.trimmed(), &host, &port))
         return;
     // the same address again connects again
     const QString a = QString("%1:%2").arg(host).arg(port);
@@ -298,7 +298,7 @@ void Settings::setMicInput(const QString &id, const QString &name) {
     setMic("mic-input", id);
 }
 
-bool Settings::ovcpValid(const QString &address) { return OvcpClient::parseAddress(address.trimmed()); }
+bool Settings::ovcpValid(const QString &address) { return Util::parseAddress(address.trimmed()); }
 
 QString settingsFolder() {
     // where Qt puts the file, not GenericConfigLocation: on Windows that is another folder (Local, not Roaming)

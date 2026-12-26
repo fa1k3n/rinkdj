@@ -1,6 +1,5 @@
 #include "deckrender.h"
 
-#include <QBuffer>
 #include <QFile>
 #include <QFont>
 #include <QFontDatabase>
@@ -517,14 +516,6 @@ QImage image(const Face &face, const QString &skinName) {
             ring(5, 5, .14 * face.beat);
     }
     return img;
-}
-
-QByteArray deviceJpeg(const QImage &img) {
-    QByteArray out;
-    QBuffer buf(&out);
-    buf.open(QIODevice::WriteOnly);
-    img.transformed(QTransform().rotate(180)).save(&buf, "JPG", 90);
-    return out;
 }
 
 } // namespace Deck

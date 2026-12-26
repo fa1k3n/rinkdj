@@ -55,18 +55,4 @@ views {
     include engineCode.edges.server, engineCode.rules.pair, engineCode.hub.hub
   }
 
-  view breakBottom {
-    title 'Upward: the settings, the connection and the game types (#464)'
-    description 'What nearly all use depends on the connection, the pictures and the Stream Deck'
-    include desktopCode.connection.ovcpclient, desktopCode.pages.ovcpart, desktopCode.shared.settings, desktopCode.surfaces.deckkeys
-    include desktopCode.views_.ovcpgametypes, desktopCode.surfaces.controls
-  }
-
-  view breakDevices {
-    title 'Round: the list of controllers and its drivers (#465)'
-    description 'The list finds what is plugged in with the drivers, which have their types of the list. The deck\'s driver knows what a key does and looks like'
-    include desktopCode.devices.deckdevice, desktopCode.surfaces.deckkeys, desktopCode.surfaces.deckrender, desktopCode.devices.devices
-    include desktopCode.devices.mididevice, desktopCode.devices.shuttledevice
-  }
-
 }

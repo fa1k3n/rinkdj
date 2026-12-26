@@ -6,7 +6,6 @@
 
 #include "deckkeys.h"
 
-#include <QByteArray>
 #include <QColor>
 #include <QImage>
 #include <QPainterPath>
@@ -31,7 +30,5 @@ QStringList wrap(const std::function<bool(const QString &)> &fits, const QString
 
 /// A key face in a skin, Size × Size.
 QImage image(const Face &face, const QString &skin);
-/// The picture as the XL takes it: turned half round (mirrored both ways), JPEG.
-QByteArray deviceJpeg(const QImage &image);
 
 } // namespace Deck

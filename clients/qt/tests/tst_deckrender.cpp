@@ -165,23 +165,6 @@ private slots:
         QCOMPARE(wrap(shortLine, "Blue Line Blues", 3), QStringList({"Blue Line", "Blues"}));
         QCOMPARE(wrap([](const QString &l) { return l.size() <= 1; }, "a b c d e f", 2), QStringList({"a", "b c d e f"}));
     }
-
-    /// SD-01: the XL takes a JPEG of 96 × 96, turned half round.
-    void theDevicePicture() {
-        QImage img(Size, Size, QImage::Format_RGB32);
-        img.fill(Qt::black);
-        img.setPixelColor(0, 0, Qt::white);
-        for (int y = 0; y < 10; ++y)
-            for (int x = 0; x < 10; ++x)
-                img.setPixelColor(x, y, Qt::white);
-        const QByteArray jpeg = deviceJpeg(img);
-        QVERIFY(jpeg.startsWith("\xff\xd8"));
-        QImage back;
-        QVERIFY(back.loadFromData(jpeg, "JPG"));
-        QCOMPARE(back.size(), QSize(Size, Size));
-        QVERIFY(back.pixelColor(Size - 3, Size - 3).lightness() > 200);  // the top left corner is now bottom right
-        QVERIFY(back.pixelColor(2, 2).lightness() < 50);
-    }
 };
 
 QTEST_MAIN(TestDeckRender)

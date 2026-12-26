@@ -15,6 +15,7 @@
 class Controller;
 class OvcpClient;
 class OvcpGame;
+class OvcpGameTypes;
 class Pulse;
 class QThread;
 class Settings;
@@ -51,6 +52,8 @@ public:
     /// What every deck shows beside the lanes (StreamDeck::setPulse, setAlert). Before start().
     void setPulse(Pulse *pulse);
     void setAlert(std::function<QVariantMap()> now, std::function<void()> close) { m_alert = std::move(now), m_closeAlert = std::move(close); }
+    /// What keeps the decks' keys with a game type. Before start().
+    void setGameTypes(OvcpGameTypes *types);
     /// Uses those that are switched on; stop() lets them all go, at quit.
     void start();
     void stop();

@@ -825,6 +825,29 @@ private slots:
 #endif
         QVERIFY(!HidDeck::runs("no-such-program.exe"));
     }
+
+    /// SD-01, SD-22: what the driver sends. The XL takes a JPEG turned half round; the Mini a BMP turned a quarter and mirrored.
+    void aKeysPictureIsAsTheModelTakesIt() {
+        QImage img(96, 96, QImage::Format_RGB32);
+        img.fill(Qt::black);
+        for (int y = 0; y < 20; ++y)
+            for (int x = 0; x < 20; ++x)
+                img.setPixelColor(x, y, Qt::white);
+        const QByteArray xl = HidDeck::picture("xl", img);
+        QVERIFY(xl.startsWith("\xff\xd8"));
+        QImage back;
+        QVERIFY(back.loadFromData(xl, "JPG"));
+        QCOMPARE(back.size(), QSize(96, 96));
+        QVERIFY(back.pixelColor(92, 92).lightness() > 200); // the top left corner is now bottom right
+        QVERIFY(back.pixelColor(3, 3).lightness() < 50);
+        const QByteArray mini = HidDeck::picture("mini", img);
+        QVERIFY(mini.startsWith("BM"));
+        QVERIFY(back.loadFromData(mini, "BMP"));
+        QCOMPARE(back.size(), QSize(80, 80));
+        QVERIFY(back.pixelColor(3, 3).lightness() > 200);
+        QVERIFY(back.pixelColor(76, 76).lightness() < 50);
+        QVERIFY(HidDeck::picture("none", img).isEmpty());
+    }
 };
 
 QTEST_MAIN(TestStreamDeck)
