@@ -15,5 +15,20 @@
           "description": "Showsporten: en entré för varje wrestlare, ringklockan, en titelfanfar, jubel, burop och pausmusik. Inga låtar än.",
           "about": "En show: en entré för varje wrestlare, i kortets ordning, som bryter in över det som spelas; ringklockan, en titelfanfar, jubel och burop; pausmusik. Vinnarens låt är samma genväg en gång till. Inga låtar än: döp wrestlarna och lägg till deras musik i Låtlistan.",
           "lanes": {"1-10": "Pausmusik", "1-20": "Wrestlare 1", "1-30": "Wrestlare 2", "1-40": "Wrestlare 3", "1-50": "Wrestlare 4", "1-60": "Wrestlare 5", "1-70": "Wrestlare 6",
-                    "2-10": "Ringklocka", "2-20": "Titelfanfar", "2-30": "Jubel", "2-40": "Burop"}}}
+                    "2-10": "Ringklocka", "2-20": "Titelfanfar", "2-30": "Jubel", "2-40": "Burop"}}},
+  {"file": "handball.json", "name": "Handball",
+   "order": ["1-60", "1-50", "1-40", "1-30", "1-25", "1-20", "1-10", "2-10"],
+   "description": "Goal songs, 7-metre throw, suspension, time-out, break music and half-time. Two halves of 30 minutes. No songs yet.",
+   "sv": {"name": "Handboll",
+          "description": "Mållåtar, 7-meterskast, utvisning, timeout, pausmusik och halvtid. Två halvlekar på 30 minuter. Inga låtar än.",
+          "about": "Två halvlekar på 30 minuter: en mållåt för varje lag, 7-meterskast, utvisning, lagtimeout, pausmusik och halvtid. Klockan säger till när en halvlek snart är slut, och halvtidsmusiken tar över när den är det. Inga låtar än: lägg till dem i Låtlistan.",
+          "lanes": {"1-10": "Halvtid", "1-20": "Pausmusik", "1-25": "Timeout", "1-30": "Utvisning", "1-40": "7-meterskast", "1-50": "Bortamål", "1-60": "Hemmamål", "2-10": "Publikljud"}}},
+  {"file": "basketball.json", "name": "Basketball",
+   "order": ["1-60", "1-65", "1-50", "1-55", "1-30", "1-25", "1-20", "1-40", "1-10", "2-10"],
+   "description": "Basket and three-pointer songs, free throws, time-out, breaks and the starting five. Four quarters of 10 minutes. No songs yet.",
+   "sv": {"name": "Basket",
+          "description": "Låtar för korgar och trepoängare, straffkast, timeout, pauser och startfemman. Fyra perioder på 10 minuter. Inga låtar än.",
+          "about": "Fyra perioder på 10 minuter: låtar för varje lags korgar och trepoängare, straffkast, timeout, pausmusik, halvtid, och startfemmans intåg, en låt för varje tryck. Klockan säger till när en period snart är slut, och pausmusiken tar över när den är det. Inga låtar än: lägg till dem i Låtlistan.",
+          "lanes": {"1-10": "Halvtid", "1-20": "Pausmusik", "1-25": "Timeout", "1-30": "Straffkast", "1-40": "Startfemman", "1-50": "Bortakorg", "1-55": "Bortatrea", "1-60": "Hemmakorg", "1-65": "Hemmatrea", "2-10": "Publikljud"},
+          "automation": ["Korglåtar", "Trepoängslåtar"]}}
 ]

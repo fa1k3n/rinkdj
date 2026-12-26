@@ -1,0 +1,24 @@
+{
+  "format": "rinkdj-game-type",
+  "version": 1,
+  "name": "Handball",
+  "description": "Two halves of 30 minutes: a goal song for each team, 7-metre throw, suspension, team time-out, break music and half-time. The clock says when a half is nearly over, and half-time music takes over at its end. No songs yet: add them in the Set list.",
+  "sport": "handball",
+  "game": {"name": "Handball", "periods": 2, "length": "30:00", "intermission": "10:00", "overtime": "none", "shootout": false},
+  "lanes": [
+    {"lane": "1-10", "name": "Half-time", "color": "#4ad07a", "icon": "loop", "resume": true, "auto": true, "mix": 2000, "loop": true, "clips": []},
+    {"lane": "1-20", "name": "Break music", "color": "#a99cf0", "icon": "pause", "resume": true, "auto": true, "mix": 2000, "loop": true, "clips": []},
+    {"lane": "1-25", "name": "Time-out", "color": "#8fc7f5", "icon": "clock", "resume": false, "auto": false, "mix": 0, "loop": true, "clips": []},
+    {"lane": "1-30", "name": "Suspension", "color": "#e58bb7", "icon": "whistle", "resume": false, "auto": false, "mix": 0, "loop": true, "clips": []},
+    {"lane": "1-40", "name": "7-metre throw", "color": "#f0c94a", "icon": "bolt", "resume": false, "auto": false, "mix": 0, "loop": true, "clips": []},
+    {"lane": "1-50", "name": "Away goal", "color": "#5fe0d4", "icon": "net", "resume": false, "auto": false, "mix": 0, "loop": true, "clips": []},
+    {"lane": "1-60", "name": "Home goal", "color": "#f0a050", "icon": "net", "resume": false, "auto": false, "mix": 0, "loop": true, "clips": []},
+    {"lane": "2-10", "name": "Crowd SFX", "color": "#f08a6a", "icon": "crowd", "resume": false, "auto": false, "mix": 0, "loop": true, "clips": []}
+  ],
+  "automation": [
+    {"script": "goal-song", "params": {"home": "1-60", "away": "1-50"}},
+    {"script": "one-minute", "params": {"before": 60}},
+    {"script": "period-end", "params": {"to": "1-10"}},
+    {"script": "intermission-ends", "params": {"before": 120}}
+  ]
+}

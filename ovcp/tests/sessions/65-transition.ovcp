@@ -1,0 +1,71 @@
+# Requirements: RP-200, RP-201, RP-202
+# #419: how a press goes over from what plays: `TRANSITION ARM CUT|CROSSFADE [ms]|BEAT [n] [MIX ms]`.
+channel 1
+lane 1-20 "Break music" RESUME ON
+lane 1-60 "Home goal"
+media break/a 100000
+beats break/a 100 480 4
+media break/none 100000
+media goals/a 30000
+beats goals/a 0 500 4
+>> SUBSCRIBE STATE
+>> LOADBG 1-20 break/a
+>> LOADBG 1-60 goals/a
+
+> TRANSITION
+< 201 TRANSITION OK
+< {"kind":"cut"}
+> TRANSITION ARM
+< 402 TRANSITION ERROR
+> TRANSITION ARM WIPE
+< 403 TRANSITION ERROR
+> TRANSITION ARM BEAT 65
+< 403 TRANSITION ERROR
+> PLAY 1-20 MIX 500 TRANSITION CUT
+< 403 PLAY ERROR
+> TRANSITION ARM CROSSFADE
+< 202 TRANSITION OK
+< 101 TRANSITION
+< {"kind":"crossfade","length":4000}
+# The same again tells nothing.
+> TRANSITION ARM CROSSFADE 4000
+< 202 TRANSITION OK
+
+# With nothing playing it plays no part.
+> PLAY 1-20
+< 202 PLAY OK
+< 101 PLAY
+< {"layer":"1-20","clip":"break/a","position":0,"length":100000}
+
+# On the beat: the lanes whose next song meets what plays are told.
+@ +10000
+> TRANSITION ARM BEAT
+< 202 TRANSITION OK
+< 101 TRANSITION
+< {"kind":"beat","beats":8,"length":4000,"lanes":["1-60"]}
+> PLAY 1-60
+< 202 PLAY OK
+< 101 SUSPEND
+< {"layer":"1-20","clip":"break/a","position":14500}
+< 101 PLAY
+< {"layer":"1-60","clip":"goals/a","position":1000,"length":30000,"in":660}
+< 101 TRANSITION
+< {"kind":"beat","beats":8,"length":4000,"lanes":[]}
+# A song without beats: the crossfade stands in for them. What is armed stays.
+@ +8000
+< 101 TRANSITION
+<~ {"lanes":["1-20"]}
+>> PLAY 1-20 TRANSITION BEAT 16 MIX 2000
+>> PLAY 1-60 break/none TRANSITION BEAT 16 MIX 2000
+@ +5000
+> TRANSITION
+< 201 TRANSITION OK
+<~ {"kind":"beat","beats":8}
+> TRANSITION ARM CUT
+< 202 TRANSITION OK
+< 101 TRANSITION
+< {"kind":"cut"}
+# Armed for the start of the server only: a read-only screen reads it with the rest of the state.
+> INFO
+< 201 INFO OK
+<~ {"transition":{"kind":"cut"}}

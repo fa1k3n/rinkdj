@@ -99,6 +99,7 @@ fn command(d: &mut Dice) -> String {
     let (lane, other) = (d.of(&LANES), d.of(&LANES));
     let (song, length) = d.of(&SONGS);
     let mix = d.of(&["", "", " MIX 800", " MIX 3000"]);
+    let how = if d.one_in(3) { d.of(&[" TRANSITION BEAT", " TRANSITION CROSSFADE 2000", " TRANSITION ARMED"]) } else { mix };
     let switch = |d: &mut Dice| d.of(&["ON", "OFF"]);
     if d.one_in(10) {
         return headphones(d);
@@ -107,8 +108,8 @@ fn command(d: &mut Dice) -> String {
         return newer(d);
     }
     match d.below(100) {
-        0..12 => format!(">> PLAY {lane}{mix}"),
-        12..22 => format!(">> PLAY {lane} {song}{mix}"),
+        0..12 => format!(">> PLAY {lane}{how}"),
+        12..22 => format!(">> PLAY {lane} {song}{how}"),
         22 => format!(">> PLAY {lane} THEN"),
         23 => format!(">> PLAY {lane} {song} PREVIEW"),
         24..26 => format!(
@@ -116,6 +117,7 @@ fn command(d: &mut Dice) -> String {
             1 + d.below(4),
             if d.one_in(3) { format!(" SEEK {}", d.below(length)) } else { String::new() }
         ),
+        26 if d.one_in(2) => format!(">> TRANSITION ARM {}", d.of(&["CUT", "CROSSFADE", "BEAT", "BEAT 16 MIX 1000"])),
         26 => format!(">> PLAY {lane}"),
         27 => format!(">> LANE MOVE {lane} {other}"),
         28..40 => format!(">> LOADBG {lane} {song}{}", piece(d)),

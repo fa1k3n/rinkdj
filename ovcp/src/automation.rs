@@ -71,8 +71,22 @@ const LOG: usize = 300;
 const MAX_ID: u32 = 1_000_000;
 
 /// What a script can hear with `ovdj.on`.
-pub const EVENTS: [&str; 13] =
-    [RUN, "song_start", ENDING, "song_end", "lane_start", "lane_stop", "pressed", "goal", "penalty", "period_start", "period_end", "clock", "time"];
+pub const EVENTS: [&str; 14] = [
+    RUN,
+    "song_start",
+    ENDING,
+    "song_end",
+    "lane_start",
+    "lane_stop",
+    "pressed",
+    "transition_armed",
+    "goal",
+    "penalty",
+    "period_start",
+    "period_end",
+    "clock",
+    "time",
+];
 
 /// The commands of scripts that led to something, the last one last: of which instance, and when. Empty for what comes from a
 /// person, the clock, OVR or a song that ended by itself. What `ovdj.after` waited for has what led to the wait.
@@ -539,7 +553,7 @@ impl Used {
 const PRELUDE: &str = r#"
 local host, error = ...
 local ovdj = {}
-for _, name in ipairs({"on", "after", "log", "send", "state", "play", "stop", "fade", "pause", "resume", "handover", "announce", "alert"}) do
+for _, name in ipairs({"on", "after", "log", "send", "state", "play", "stop", "fade", "pause", "resume", "handover", "transition", "arm", "announce", "alert"}) do
   ovdj[name] = function(...)
     local call = host.call
     if not call then error("ovdj." .. name .. " can be used in run, and in what it starts", 2) end
@@ -700,6 +714,34 @@ fn lane(v: Option<&LuaValue>, what: &str) -> mlua::Result<Addr> {
     a.filter(|a| a.channel != PFL && a.layer.is_some()).ok_or(wrong(format!("{what} is a lane, such as \"1-20\"")))
 }
 
+/// A transition as the scripts have it: its length in seconds.
+pub fn in_seconds(mut t: Value) -> Value {
+    if let Some(ms) = t.get("length").and_then(Value::as_f64) {
+        t["length"] = json!(ms / 1000.0);
+    }
+    t
+}
+
+/// `"cut"`, `"crossfade"`, `"beat"`, or `{kind = "crossfade", length = 4}`, `{kind = "beat", beats = 8, length = 4}`: as OVCP says it.
+fn transition(v: &LuaValue, what: &str) -> mlua::Result<String> {
+    let bad = || wrong(format!("{what} is \"cut\", \"crossfade\" or \"beat\", or a table such as {{kind = \"crossfade\", length = 4}}"));
+    let (kind, t) = match v {
+        LuaValue::Table(t) => (t.raw_get::<LuaValue>("kind")?, Some(t)),
+        v => (v.clone(), None),
+    };
+    let get = |k: &str| t.map_or(Ok(LuaValue::Nil), |t| t.raw_get::<LuaValue>(k)).map(|v| Some(v).filter(|v| !v.is_nil()));
+    let length = get("length")?.map(|s| ms(&s, &format!("{what}: length"))).transpose()?;
+    let beats = get("beats")?.map(|n| number(&n).filter(|n| (1.0..=crate::line::MAX_BEATS as f64).contains(n)).ok_or_else(bad)).transpose()?;
+    match kind.as_string().map(|s| s.to_string_lossy()).as_deref() {
+        Some("cut") => Ok("CUT".into()),
+        Some("crossfade") => Ok(format!("CROSSFADE {}", length.unwrap_or(crate::line::CROSSFADE))),
+        Some("beat") => {
+            Ok(format!("BEAT {} MIX {}", beats.map_or(crate::line::BEATS, |n| n.round() as u64), length.unwrap_or(crate::line::CROSSFADE)))
+        }
+        _ => Err(bad()),
+    }
+}
+
 impl Calls<'_> {
     fn call(&mut self, lua: &Lua, name: &str, args: &[LuaValue]) -> mlua::Result<MultiValue> {
         self.used.add(CALL)?;
@@ -821,8 +863,18 @@ impl Calls<'_> {
                         l = format!("{l} {word} {}", ms(&s, &format!("ovdj.play: {key}"))?);
                     }
                 }
+                if let Some(t) = option(1, "transition") {
+                    let armed = t.as_string().is_some_and(|s| s.to_string_lossy() == "armed");
+                    l = format!("{l} TRANSITION {}", if armed { "ARMED".into() } else { transition(&t, "ovdj.play: transition")? });
+                }
                 l
             }
+            // how the next press goes over, with its length in seconds, as ovdj.arm takes it
+            "transition" => {
+                let t = self.host.state()["transition"].take();
+                return Ok(MultiValue::from_iter([to_lua(lua, &t)?]));
+            }
+            "arm" => format!("TRANSITION ARM {}", transition(args.first().unwrap_or(&LuaValue::Nil), "ovdj.arm")?),
             "stop" => format!("STOP {}", lane(args.first(), "ovdj.stop: the first")?),
             "fade" => {
                 let over = ms(args.get(1).unwrap_or(&LuaValue::Nil), "ovdj.fade: the second")?;

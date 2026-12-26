@@ -91,7 +91,7 @@ pub enum Overtime {
 #[serde(into = "Value", try_from = "Value")]
 pub struct Format {
     pub name: String,
-    /// 1 to 3.
+    /// 1 to 4.
     pub periods: u32,
     /// A period's length and an intermission's, seconds.
     pub length: u32,
@@ -144,12 +144,12 @@ impl Format {
         [Format::default(), f("F14", 2, 1200), f("Youth", 3, 900)]
     }
 
-    /// A name of 1 to 30 characters, 1 to 3 periods (OVR tells no more apart), and times that a game can have.
+    /// A name of 1 to 30 characters, 1 to 4 periods (basketball has four, #455), and times that a game can have.
     pub fn good(&self) -> bool {
         (1..=30).contains(&self.name.chars().count())
             && self.name.trim() == self.name
             && !self.name.chars().any(char::is_control)
-            && (1..=3).contains(&self.periods)
+            && (1..=4).contains(&self.periods)
             && (60..=3600).contains(&self.length)
             && self.intermission <= 3600
             && !matches!(self.overtime, Overtime::Length(s) if !(60..=3600).contains(&s))

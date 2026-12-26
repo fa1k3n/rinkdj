@@ -1,0 +1,26 @@
+{
+  "format": "rinkdj-game-type",
+  "version": 1,
+  "name": "Basketball",
+  "description": "Four quarters of 10 minutes: basket and three-pointer songs for each team, free throws, time-out, break music, half-time, and the walk-on of the starting five, a song for each press. The clock says when a quarter is nearly over, and break music takes over at its end. No songs yet: add them in the Set list.",
+  "sport": "basketball",
+  "game": {"name": "Basketball", "periods": 4, "length": "10:00", "intermission": "02:00", "overtime": "05:00", "shootout": false},
+  "lanes": [
+    {"lane": "1-10", "name": "Half-time", "color": "#4ad07a", "icon": "loop", "resume": true, "auto": true, "mix": 2000, "loop": true, "clips": []},
+    {"lane": "1-20", "name": "Break music", "color": "#a99cf0", "icon": "pause", "resume": true, "auto": true, "mix": 2000, "loop": true, "clips": []},
+    {"lane": "1-25", "name": "Time-out", "color": "#8fc7f5", "icon": "clock", "resume": false, "auto": false, "mix": 0, "loop": true, "clips": []},
+    {"lane": "1-30", "name": "Free throw", "color": "#f0c94a", "icon": "bolt", "resume": false, "auto": false, "mix": 0, "loop": true, "clips": []},
+    {"lane": "1-40", "name": "Starting five", "color": "#4ad07a", "icon": "star", "resume": false, "auto": false, "mix": 0, "loop": true, "clips": []},
+    {"lane": "1-50", "name": "Away basket", "color": "#5fe0d4", "icon": "net", "resume": false, "auto": false, "mix": 0, "loop": true, "clips": []},
+    {"lane": "1-55", "name": "Away three", "color": "#5fe0d4", "icon": "flag", "resume": false, "auto": false, "mix": 0, "loop": true, "clips": []},
+    {"lane": "1-60", "name": "Home basket", "color": "#f0a050", "icon": "net", "resume": false, "auto": false, "mix": 0, "loop": true, "clips": []},
+    {"lane": "1-65", "name": "Home three", "color": "#f0a050", "icon": "flag", "resume": false, "auto": false, "mix": 0, "loop": true, "clips": []},
+    {"lane": "2-10", "name": "Crowd SFX", "color": "#f08a6a", "icon": "crowd", "resume": false, "auto": false, "mix": 0, "loop": true, "clips": []}
+  ],
+  "automation": [
+    {"script": "goal-song", "name": "Basket songs", "params": {"home": "1-60", "away": "1-50"}},
+    {"script": "goal-song", "name": "Three-pointer songs", "params": {"home": "1-65", "away": "1-55"}},
+    {"script": "one-minute", "params": {"before": 30}},
+    {"script": "period-end", "params": {"to": "1-20"}}
+  ]
+}

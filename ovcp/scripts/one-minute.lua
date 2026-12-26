@@ -29,7 +29,9 @@ return {
         return { en = en .. " of the overtime: announce it", sv = sv .. " av förlängningen: säg till" }
       end
       local nth = ({ "1st", "2nd", "3rd" })[e.period] or (e.period .. "th")
-      return { en = en .. " of the " .. nth .. " period: announce it", sv = sv .. " av period " .. e.period .. ": säg till" }
+      -- what the sport calls it
+      local called = ({ handball = { "half", "halvlek" }, basketball = { "quarter", "period" } })[ovdj.state().sport or ""] or { "period", "period" }
+      return { en = en .. " of the " .. nth .. " " .. called[1] .. ": announce it", sv = sv .. " av " .. called[2] .. " " .. e.period .. ": säg till" }
     end
 
     -- `left` counts down; without it the clock stands still.
