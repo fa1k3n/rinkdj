@@ -312,6 +312,11 @@ model {
           path 'clients/qt/src/ovcpart'
         }
       }
+      covers = module 'covers' {
+        metadata {
+          path 'clients/qt/src/covers'
+        }
+      }
     }
     surfaces = layer 'Controllers and own sound' {
       description 'Stream Deck, DJ controller, jog wheel, headphones and microphone: other screens of the same views'
@@ -505,6 +510,11 @@ model {
       settings = module 'settings' {
         metadata {
           path 'clients/qt/src/settings'
+        }
+      }
+      deckmodels = module 'deckmodels' {
+        metadata {
+          path 'clients/qt/src/deckmodels'
         }
       }
       language = module 'language' {

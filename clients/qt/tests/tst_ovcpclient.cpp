@@ -220,16 +220,16 @@ private slots:
     void readsAddresses() {
         QString host;
         quint16 port = 0;
-        QVERIFY(OvcpClient::parseAddress("nuc.local", &host, &port));
+        QVERIFY(Util::parseAddress("nuc.local", &host, &port));
         QCOMPARE(host, "nuc.local");
         QCOMPARE(port, 5270);
-        QVERIFY(OvcpClient::parseAddress(" 192.168.1.10:6000 ", &host, &port));
+        QVERIFY(Util::parseAddress(" 192.168.1.10:6000 ", &host, &port));
         QCOMPARE(host, "192.168.1.10");
         QCOMPARE(port, 6000);
-        QVERIFY(!OvcpClient::parseAddress(""));
-        QVERIFY(!OvcpClient::parseAddress("host:0"));
-        QVERIFY(!OvcpClient::parseAddress("host:99999"));
-        QVERIFY(!OvcpClient::parseAddress("tcp://host:5270"));
+        QVERIFY(!Util::parseAddress(""));
+        QVERIFY(!Util::parseAddress("host:0"));
+        QVERIFY(!Util::parseAddress("host:99999"));
+        QVERIFY(!Util::parseAddress("tcp://host:5270"));
         QVERIFY(OvcpClient::defaultName().startsWith("desktop-"));
         QCOMPARE(OvcpLine::quote(OvcpClient::defaultName()), OvcpClient::defaultName()); // one word
     }

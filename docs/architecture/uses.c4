@@ -3,8 +3,8 @@
 
 model {
   desktopCode.connection.ovcpclient -[uses]-> desktopCode.connection.ovcpline
-  desktopCode.connection.ovcpclient -[breaks]-> desktopCode.pages.ovcpart 'keeps the covers in (#464)'
   desktopCode.connection.ovcpclient -[uses]-> desktopCode.shared.language
+  desktopCode.connection.ovcpclient -[uses]-> desktopCode.shared.util
   desktopCode.devices.deckdevice -[uses]-> desktopCode.devices.devices
   desktopCode.devices.deckdevice -[uses]-> desktopCode.devices.hid
   desktopCode.devices.deckdevice -[breaks]-> desktopCode.surfaces.deckkeys 'has the models of (#465)'
@@ -18,11 +18,15 @@ model {
   desktopCode.devices.shuttledevice -[uses]-> desktopCode.devices.devices
   desktopCode.devices.shuttledevice -[uses]-> desktopCode.devices.hid
   desktopCode.devices.spotifycatcher -[uses]-> desktopCode.shared.names
+  desktopCode.pages.covers -[uses]-> desktopCode.connection.ovcpclient
+  desktopCode.pages.covers -[uses]-> desktopCode.connection.ovcpline
+  desktopCode.pages.covers -[uses]-> desktopCode.pages.ovcpart
   desktopCode.pages.landscape -[uses]-> desktopCode.connection.ovcpclient
   desktopCode.pages.levelmeter -[uses]-> desktopCode.connection.ovcpclient
   desktopCode.pages.ovcpart -[uses]-> desktopCode.surfaces.deckrender
   desktopCode.pages.ovcpart -[uses]-> desktopCode.views_.ovcprules
   desktopCode.pages.qml -[uses]-> desktopCode.connection.ovcpclient
+  desktopCode.pages.qml -[uses]-> desktopCode.pages.covers
   desktopCode.pages.qml -[uses]-> desktopCode.pages.landscape
   desktopCode.pages.qml -[uses]-> desktopCode.pages.levelmeter
   desktopCode.pages.qml -[uses]-> desktopCode.pages.ovcpart
@@ -41,11 +45,12 @@ model {
   desktopCode.pages.qml -[uses]-> desktopCode.views_.ovcpvenues
   desktopCode.pages.qml -[uses]-> desktopCode.views_.ovcpviews
   desktopCode.pages.qml -[uses]-> desktopCode.views_.pulse
-  desktopCode.shared.settings -[breaks]-> desktopCode.connection.ovcpclient 'checks an address with (#464)'
+  desktopCode.shared.settings -[uses]-> desktopCode.shared.deckmodels
   desktopCode.shared.settings -[uses]-> desktopCode.shared.language
-  desktopCode.shared.settings -[breaks]-> desktopCode.surfaces.deckkeys 'has the models of (#464)'
+  desktopCode.shared.settings -[uses]-> desktopCode.shared.util
   desktopCode.start.main -[uses]-> desktopCode.connection.ovcpclient
   desktopCode.start.main -[uses]-> desktopCode.devices.spotifycatcher
+  desktopCode.start.main -[uses]-> desktopCode.pages.covers
   desktopCode.start.main -[uses]-> desktopCode.pages.landscape
   desktopCode.start.main -[uses]-> desktopCode.pages.levelmeter
   desktopCode.start.main -[uses]-> desktopCode.pages.ovcpart
@@ -70,7 +75,8 @@ model {
   desktopCode.surfaces.announcer -[uses]-> desktopCode.surfaces.control
   desktopCode.surfaces.announcer -[uses]-> desktopCode.views_.ovcpgame
   desktopCode.surfaces.control -[uses]-> desktopCode.devices.devices
-  desktopCode.surfaces.control -[uses]-> desktopCode.surfaces.deckkeys
+  desktopCode.surfaces.control -[uses]-> desktopCode.shared.deckmodels
+  desktopCode.surfaces.control -[uses]-> desktopCode.views_.ovcpgametypes
   desktopCode.surfaces.controller -[uses]-> desktopCode.connection.ovcpclient
   desktopCode.surfaces.controller -[uses]-> desktopCode.devices.mididevice
   desktopCode.surfaces.controller -[uses]-> desktopCode.surfaces.announcer
@@ -85,9 +91,11 @@ model {
   desktopCode.surfaces.controls -[uses]-> desktopCode.surfaces.shuttle
   desktopCode.surfaces.controls -[uses]-> desktopCode.surfaces.streamdeck
   desktopCode.surfaces.controls -[uses]-> desktopCode.views_.ovcpgame
+  desktopCode.surfaces.controls -[uses]-> desktopCode.views_.ovcpgametypes
   desktopCode.surfaces.controls -[uses]-> desktopCode.views_.pulse
   desktopCode.surfaces.deckgreet -[uses]-> desktopCode.surfaces.deckkeys
   desktopCode.surfaces.deckgreet -[uses]-> desktopCode.surfaces.deckrender
+  desktopCode.surfaces.deckkeys -[uses]-> desktopCode.shared.deckmodels
   desktopCode.surfaces.deckkeys -[uses]-> desktopCode.shared.names
   desktopCode.surfaces.deckkeys -[uses]-> desktopCode.shared.words
   desktopCode.surfaces.deckkeys -[uses]-> desktopCode.views_.ovcprules
@@ -139,8 +147,6 @@ model {
   desktopCode.views_.ovcpgame -[uses]-> desktopCode.views_.shortcuts
   desktopCode.views_.ovcpgametypes -[uses]-> desktopCode.connection.ovcpclient
   desktopCode.views_.ovcpgametypes -[uses]-> desktopCode.connection.ovcpline
-  desktopCode.views_.ovcpgametypes -[breaks]-> desktopCode.surfaces.controls 'reads and sets the decks\' keys in (#464)'
-  desktopCode.views_.ovcpgametypes -[breaks]-> desktopCode.surfaces.deckkeys 'has the models of (#464)'
   desktopCode.views_.ovcpgametypes -[uses]-> desktopCode.views_.ovcpgame
   desktopCode.views_.ovcpgametypes -[uses]-> desktopCode.views_.ovcprules
   desktopCode.views_.ovcpgametypes -[uses]-> desktopCode.views_.shortcuts

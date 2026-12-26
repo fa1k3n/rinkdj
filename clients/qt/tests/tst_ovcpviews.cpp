@@ -1189,7 +1189,7 @@ private slots:
         QVERIFY(controls.add("deck", "FAKE-DECK-1"));
         Control &deck = *controls.control("deck");
         const QJsonObject keys{{"0,0", QJsonObject{{"key", "stop-music"}}}};
-        types->setDecks(&controls);
+        controls.setGameTypes(types);
         const QString with = writeFile("with.json", R"({"format":"rinkdj-game-type","version":1,"name":"With","lanes":[{"lane":"1-20","name":"Break music"}],
             "client":{"deck":{"size":"5x3","keys":{"0,0":{"key":"stop-music"}},"later":1}}})");
         const QString without = writeFile("without.json", R"({"format":"rinkdj-game-type","version":1,"name":"Without","lanes":[{"lane":"1-20","name":"Break music"}]})");

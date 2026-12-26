@@ -44,9 +44,10 @@ qt_add_library(ovdj_desktop_core STATIC
     src/ovcpvenues.h src/ovcpvenues.cpp
     src/ovcpadmin.h src/ovcpadmin.cpp
     src/ovcpautomation.h src/ovcpautomation.cpp
-    src/ovcpart.h src/ovcpart.cpp
+    src/ovcpart.h src/ovcpart.cpp src/covers.h src/covers.cpp
     src/pulse.h src/pulse.cpp
     src/landscape.h src/landscape.cpp src/levelmeter.h src/levelmeter.cpp
+    src/deckmodels.h src/deckmodels.cpp
     src/deckkeys.h src/deckkeys.cpp
     src/deckrender.h src/deckrender.cpp
     src/deckgreet.h src/deckgreet.cpp

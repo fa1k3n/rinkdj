@@ -21,6 +21,7 @@
 #include "ovcplog.h"
 #include "settings.h"
 #include "controls.h"
+#include "covers.h"
 #include "names.h"
 #include "util.h"
 
@@ -90,6 +91,7 @@ int main(int argc, char **argv) {
 
     // the app's one OVCP connection (DC-16), the log of its lines and the completion of the hidden terminal (DC-17 to DC-20)
     OvcpClient ovcp;
+    Covers covers(&ovcp);
     OvcpLog ovcpLog;
     ovcpLog.attach(&ovcp);
     OvcpLogView ovcpView(&ovcpLog);
@@ -143,7 +145,7 @@ int main(int argc, char **argv) {
     controls.setAlert([&] { return automations.deckAlert(); }, [&] { automations.closeAlert(automations.deckAlert().value("id").toString()); });
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &controls, &Controls::stop);
     QObject::connect(&controls, &Controls::toast, &ovcpViews, &OvcpViews::toast);
-    gameTypes.setDecks(&controls);
+    controls.setGameTypes(&gameTypes);
     // Settings › Server: another OVCP server
     QObject::connect(&settings, &Settings::ovcpAddressChanged, &ovcp, [&] { ovcp.setAddress(settings.ovcpAddress()); });
 
@@ -151,6 +153,7 @@ int main(int argc, char **argv) {
     qmlRegisterSingletonInstance("Ovdj.Core", 1, 0, "Util", &util);
     qmlRegisterSingletonInstance("Ovdj.Core", 1, 0, "Names", &names);
     qmlRegisterSingletonInstance("Ovdj.Core", 1, 0, "Ovcp", &ovcp);
+    qmlRegisterSingletonInstance("Ovdj.Core", 1, 0, "Covers", &covers);
     qmlRegisterSingletonInstance("Ovdj.Core", 1, 0, "Controls", &controls);
     qmlRegisterSingletonInstance("Ovdj.Core", 1, 0, "OvcpLog", &ovcpView);
     qmlRegisterSingletonInstance("Ovdj.Core", 1, 0, "OvcpCompletion", &completer);

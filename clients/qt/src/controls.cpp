@@ -3,6 +3,7 @@
 #include "controller.h"
 #include "ovcpclient.h"
 #include "ovcpgame.h"
+#include "ovcpgametypes.h"
 #include "pulse.h"
 #include "settings.h"
 #include "shuttle.h"
@@ -49,6 +50,15 @@ Controls::~Controls() {
         m_finder->wait();
         delete m_finder;
     }
+}
+
+void Controls::setGameTypes(OvcpGameTypes *types) {
+    types->setDecks([this] {
+        const QList<Control *> all = decks();
+        return QList<OvcpGameTypes::DeckKeys *>(all.begin(), all.end());
+    });
+    connect(this, &Controls::decksChanged, types, &OvcpGameTypes::decksChanged);
+    connect(this, &Controls::deckAdded, types, &OvcpGameTypes::deckAdded);
 }
 
 void Controls::start() {

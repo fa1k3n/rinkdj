@@ -8,6 +8,8 @@
 // The server closes a connection that is silent for 15 s: a keepalive PING goes every 5 s, and a connection whose
 // PING has no reply within 10 s is taken as dead (dropped, connected again, HELLO and SUBSCRIBE again).
 
+#include "util.h"
+
 #include <QHash>
 #include <QSet>
 #include <QJsonArray>
@@ -76,19 +78,15 @@ class OvcpClient : public QObject {
     Q_PROPERTY(QStringList clips READ clips NOTIFY clipsChanged)
     Q_PROPERTY(QStringList sessions READ sessions NOTIFY sessionsChanged)
     Q_PROPERTY(int tracksRev READ tracksRev NOTIFY tracksChanged)
-    /// Goes up each time a real cover has been fetched (ArtCache), for bindings that use artReady().
-    Q_PROPERTY(int artRev READ artRev NOTIFY artChanged)
 
 public:
-    static constexpr quint16 DefaultPort = 5270;
+    static constexpr quint16 DefaultPort = Util::OvcpPort;
     static inline const QString Protocol = QStringLiteral("0.1");
     using Callback = std::function<void(const OvcpMessage &)>;
 
     explicit OvcpClient(QObject *parent = nullptr);
     ~OvcpClient() override;
 
-    /// "host:port" or "host" (port 5270); false when it cannot be an address.
-    static bool parseAddress(const QString &text, QString *host = nullptr, quint16 *port = nullptr);
     /// The HELLO name of this computer: "desktop-<hostname>", the same at every start.
     static QString defaultName();
 
@@ -153,13 +151,10 @@ public:
     QString trackTitle(const QString &clip) const { return isVenue(clip) ? m_facts.value(clip).title : m_tracks.value(clip).title; }
     QString trackArtist(const QString &clip) const { return isVenue(clip) ? m_facts.value(clip).artist : m_tracks.value(clip).artist; }
     /// A song's cover address: a streaming track's when the server gave one (#82); for a file `clip:<clip>`, which
-    /// artReady() asks the server for. Else empty.
+    /// Covers asks the server for. Else empty.
     Q_INVOKABLE QString trackArt(const QString &clip) const;
     /// Goes up whenever titles or covers are learned, for bindings that use trackArt().
     int tracksRev() const { return m_tracksRev; }
-    /// Whether the cover at this address has been fetched; asks for it the first time (#82).
-    Q_INVOKABLE bool artReady(const QString &url);
-    int artRev() const;
     QStringList sessions() const { return m_sessions; }
     /// SESSION LIST as the server gave it, newest first: {name, saved, game, score, home, away, songs, lanes}.
     QJsonArray sessionList() const { return m_sessionList; }
@@ -220,7 +215,6 @@ signals:
     void tracksChanged();
     /// Styles, tempos and the like of the files are known, or news; tempos being measured come together, once a second.
     void factsChanged();
-    void artChanged();
     /// A line written, without its REQ tag; `req` is the tag's id; `keepalive` for the keepalive PING.
     void sentLine(const QString &line, const QString &req, bool keepalive);
     /// A whole message read.
@@ -286,7 +280,6 @@ private:
     QHash<QString, Callback> m_pending;
     QJsonObject m_state;
     QStringList m_clips, m_venueClips, m_sessions;
-    QSet<QString> m_thumbs; // the files whose covers have been asked for
     QJsonArray m_sessionList;
     QHash<QString, qint64> m_clipLen;
     QHash<QString, Track> m_tracks;

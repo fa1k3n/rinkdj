@@ -1,7 +1,9 @@
 #include "control.h"
 
-#include "deckkeys.h"
+#include "deckmodels.h"
 #include "devices.h"
+
+#include <algorithm>
 
 QJsonObject Control::added(int id, const Plugged &p) {
     return {{"id", id}, {"kind", p.kind}, {"serial", p.serial}, {"device", p.name}, {"model", p.model}, {"on", true}};
@@ -104,4 +106,9 @@ void Control::clearKeys() {
     m_kept.remove("layouts-before");
     keep("keys", QJsonValue::Undefined);
     emit keysChanged();
+}
+
+bool Control::fromBefore() const {
+    const QList<Deck::Model> &all = Deck::models();
+    return keys().isEmpty() && std::any_of(all.begin(), all.end(), [this](const Deck::Model &m) { return !layoutBefore(m.id).isEmpty(); });
 }

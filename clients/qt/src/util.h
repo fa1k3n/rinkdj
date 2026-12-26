@@ -30,6 +30,11 @@ public:
     void followMotion();
     void setAnimate(bool on);
 
+    /// The port an OVCP server listens on when no other is said.
+    static constexpr quint16 OvcpPort = 5270;
+    /// "host:port" or "host" (port 5270); false when it cannot be an address.
+    static bool parseAddress(const QString &text, QString *host = nullptr, quint16 *port = nullptr);
+
     /// 75.4 → "1:15"
     Q_INVOKABLE static QString fmt(double secs);
     /// 75.4 → "1:15.4"
