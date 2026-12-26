@@ -1997,18 +1997,17 @@ impl Core {
                 self.lane(*addr)?;
                 self.known(clip)?;
                 // Before the song's start point is set by it: a refusal changes nothing (#364).
-                let last = self.plan(*addr)?.len() + usize::from(!*replace);
-                if *n < 1 || *n > last {
+                let plan = self.plan(*addr)?;
+                let last = plan.len() + usize::from(!*replace);
+                // nor is one replaced that plays (#486)
+                if *n < 1 || *n > last || (*replace && plan[*n - 1].1.is_none()) {
                     self.lane(*addr)?.tidy();
                     return Err(403);
                 }
+                let was = self.lane(*addr)?.starts.get(clip).copied();
                 let cue = self.entry(*addr, clip, *seek, *mix, *piece)?;
                 if *replace {
-                    let plan = self.plan(*addr)?;
-                    let (place, at) = *n.checked_sub(1).and_then(|i| plan.get(i)).ok_or(403u16)?;
-                    if at.is_none() {
-                        return Err(403);
-                    }
+                    let place = plan[*n - 1].0;
                     let cue = Cue { place: Some(place), ..cue };
                     let mut list = self.list(*addr)?;
                     if let Some(c) = list.iter_mut().find(|c| c.place == Some(place)) {
@@ -2020,6 +2019,12 @@ impl Core {
                     self.lane(*addr)?.tidy();
                 } else {
                     self.insert(*addr, vec![cue], *n, &mut fx)?;
+                }
+                // `WAITING` has no start points for the songs that have played
+                let lane = self.lane(*addr)?;
+                let now = lane.starts.get(clip).copied();
+                if now != was && !lane.bg.iter().chain(&lane.waiting).any(|c| c.clip == *clip) {
+                    fx.ev("START", json!({"layer": addr.to_string(), "clip": clip, "seek": now.unwrap_or(0)}));
                 }
                 self.waiting_event(*addr, &mut fx);
                 Reply::Ok
@@ -7273,6 +7278,25 @@ mod tests {
         let before = c.info(Some(at(60)), 0).unwrap();
         assert_eq!(at_time(&mut c, 0, "LOADBG 1-60 goals/b PLAN 9").unwrap_err(), 403);
         assert_eq!(c.info(Some(at(60)), 0).unwrap(), before);
+    }
+
+    /// Requirements: RP-102 (#486): a refused place leaves the song's start point; one that is taken is told also under Played.
+    #[test]
+    fn a_song_that_plays_is_not_replaced_and_keeps_its_start_point() {
+        let mut c = core();
+        at_time(&mut c, 0, "LOADBG 1-60 goals/a").unwrap();
+        at_time(&mut c, 0, "LOADBG 1-60 goals/b").unwrap();
+        at_time(&mut c, 0, "PLAY 1-60").unwrap();
+        let before = c.info(Some(at(60)), 0).unwrap();
+        assert_eq!(at_time(&mut c, 0, "LOADBG 1-60 goals/b SEEK 2803 PLAN 1 REPLACE").unwrap_err(), 403);
+        assert_eq!(c.info(Some(at(60)), 0).unwrap(), before);
+        assert!(c.lane(at(60)).unwrap().starts.is_empty());
+        // it waits: WAITING or LOADBG says where it starts
+        assert!(!names(&at_time(&mut c, 0, "LOADBG 1-60 goals/b SEEK 1000 PLAN 2 REPLACE").unwrap()).contains(&"START"));
+        // before the one that plays, it is under Played
+        let fx = at_time(&mut c, 0, "LOADBG 1-60 pause/p SEEK 2803 PLAN 1").unwrap();
+        assert!(fx.events.iter().any(|e| e.name == "START" && e.body["seek"] == 2803 && e.body["clip"] == "pause/p"), "{fx:?}");
+        assert!(!names(&at_time(&mut c, 0, "LOADBG 1-60 pause/p SEEK 2803 PLAN 1").unwrap()).contains(&"START"), "as before");
     }
 
     /// Requirements: RP-113 (#160): the server is there before a big folder is read: a song not seen yet is not missing, and
