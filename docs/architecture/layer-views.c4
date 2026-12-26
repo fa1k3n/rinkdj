@@ -18,21 +18,6 @@ views {
     exclude desktopCode.start -> *
   }
 
-  view breakTypes {
-    title 'Round: lines, rules and the hub, for the types they share (#460)'
-    description 'A line is read without knowing a rule, but its types and limits live in the rules. With the play log (#462) eleven files reach each other'
-    include engineCode.edges.sound, engineCode.rules.core, engineCode.hub.hub, engineCode.lines.line_
-    include engineCode.scripts.automation, engineCode.rules.game, engineCode.rules.gametype, engineCode.rules.playlog
-    include engineCode.rules.state, engineCode.rules.venues
-  }
-
-  view breakEdgesTypes {
-    title 'Past the hub: the edges use the core for its types (#460)'
-    description 'What the core gives out, a song and a fade are types of the core, so each edge may see all of it'
-    include engineCode.edges.mcp, engineCode.rules.gametype, engineCode.edges.media, engineCode.rules.core
-    include engineCode.edges.server, engineCode.edges.sound, engineCode.edges.speakers, engineCode.hub.hub
-  }
-
   view breakHandle {
     title 'Round: the network edge and the OVR reader, and every edge through it (#461)'
     description 'The way to the hub is in the network edge. Two edges have their settings from Start, and the desks and the outputs use each other'

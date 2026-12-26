@@ -23,77 +23,17 @@
 //!   goes back to waiting in the order it played, its first the cue. With AUTO it plays on into song 1.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::sync::Arc;
 
 use ovdj_names::{Message, msg};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::grid::{self, Apart, Grid, Meet};
+use crate::grid::{self, Apart, Meet};
 use crate::line::{Addr, Command, How, LaneOp, MixerProp, OutputOp, PFL, Piece, Then, Topic};
 use crate::venues::{self, There, Venues};
 
-/// What the media index knows of a clip.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct ClipInfo {
-    pub length: u64,
-    pub title: Option<String>,
-    pub artist: Option<String>,
-    /// The cover's address (a streaming track's album art, #82); None when there is none.
-    pub art: Option<String>,
-    /// The kind of music, as the file's tag has it (#134).
-    pub style: Option<String>,
-    /// Beats a minute: the tag's, else measured ([`crate::tempo`]). None when neither gives one.
-    pub tempo: Option<u32>,
-    /// Where its beats are, once measured (#220); None also when it has none.
-    pub beats: Option<Arc<Grid>>,
-    /// The recording's code (ISRC), as the file's tag has it (#176).
-    pub isrc: Option<String>,
-    /// Who wrote it, as the file's tag has it (#232): a report to STIM asks for it.
-    pub composer: Option<String>,
-    /// Who released the recording, from the tag: a report to SAMI and IFPI is about recordings (#232).
-    pub label: Option<String>,
-    /// The file's own mark, from its content: the same under another name. None for a streaming track.
-    pub mark: Option<String>,
-    /// When it was first seen, seconds since 1970; 0 when that is not known.
-    pub added: u64,
-}
-
-impl ClipInfo {
-    /// The clip as `CINF`, `MEDIA LIST` and `STREAMING TRACKS` give it: what is not known is left out.
-    pub fn json(&self, clip: &str) -> Value {
-        let name = clip.rsplit(['/', ':']).next().unwrap_or(clip);
-        let mut v = track_json(clip, Some(self.title.as_deref().unwrap_or(name)), self.artist.as_deref(), self.length, self.art.as_deref());
-        if let Some(s) = &self.style {
-            v["style"] = s.as_str().into();
-        }
-        if let Some(t) = self.tempo {
-            v["tempo"] = t.into();
-        }
-        if let Some(i) = &self.isrc {
-            v["isrc"] = i.as_str().into();
-        }
-        if let Some(c) = &self.composer {
-            v["composer"] = c.as_str().into();
-        }
-        if let Some(l) = &self.label {
-            v["label"] = l.as_str().into();
-        }
-        if self.added > 0 {
-            v["added"] = self.added.into();
-        }
-        v
-    }
-}
-
-/// A track as `CINF`, `STREAMING LINK` and `STREAMING TRACKS` give it: `art` left out when there is none (#82).
-pub fn track_json(clip: &str, title: Option<&str>, artist: Option<&str>, length: u64, art: Option<&str>) -> Value {
-    let mut v = json!({"clip": clip, "title": title, "artist": artist, "length": length});
-    if let Some(a) = art {
-        v["art"] = a.into();
-    }
-    v
-}
+pub use crate::audio::{Ahead, Audio};
+pub use crate::words::{ANCHOR_DB, ANCHORS, Anchors, ClipInfo, Curve, MediaChange, Shape, anchored, anchors, is_spotify, streams, track_json};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Run {
@@ -235,17 +175,6 @@ impl Cue {
     }
 }
 
-/// What the sound edge is told ahead (#98): the song that follows by itself, to start at the exact sample.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Ahead {
-    pub clip: String,
-    pub from: u64,
-    /// Where the song that plays ends, in it; None: where its file does.
-    pub at: Option<u64>,
-    /// The crossfade, over the last ms of the song that plays; 0 is a cut.
-    pub fade: u64,
-}
-
 /// How long before its start the next song is told ahead, ms: time to open the file.
 pub const AHEAD: u64 = 3_000;
 /// The clock takes over when the edge has not said of the switch this long after it should have been.
@@ -319,7 +248,7 @@ pub struct Lane {
     pub matched: Option<&'static str>,
     /// `#rrggbb`, the same on every screen (#49); None: the screen picks one.
     pub color: Option<String>,
-    /// A built-in icon's name or SVG path data (never markup, see [`crate::gametype::icon`]); None: the screen picks.
+    /// A built-in icon's name or SVG path data (never markup, see [`crate::words::icon`]); None: the screen picks.
     pub icon: Option<String>,
 }
 
@@ -506,123 +435,6 @@ pub struct Channel {
 /// A mute comes and goes over this long, ms: no click.
 const MUTE_MS: u64 = 30;
 
-/// The points between which a song's level moves (#133): where in the song, ms, and dB on top of its `GAIN`; in order.
-pub type Anchors = Vec<(u64, f64)>;
-
-/// At most this many a song, this far up or down.
-pub const ANCHORS: usize = 32;
-pub const ANCHOR_DB: f64 = 30.0;
-
-/// Points as they are kept: in order, to a tenth of a dB; None when they are none, too many, out of range, or two at one place.
-pub fn anchors(mut all: Anchors) -> Option<Anchors> {
-    all.sort_by_key(|(ms, _)| *ms);
-    all.iter_mut().for_each(|(_, db)| *db = (*db * 10.0).round() / 10.0 + 0.0);
-    let good = (1..=ANCHORS).contains(&all.len()) && all.iter().all(|(_, db)| db.abs() <= ANCHOR_DB) && all.windows(2).all(|w| w[0].0 < w[1].0);
-    good.then_some(all)
-}
-
-/// The dB at `ms`: a straight line between two points, and as the first before it and the last after it.
-pub fn anchored(all: &[(u64, f64)], ms: u64) -> f64 {
-    let after = all.partition_point(|(at, _)| *at <= ms);
-    match (after.checked_sub(1).map(|i| all[i]), all.get(after)) {
-        (Some((a, x)), Some((b, y))) => x + (y - x) * (ms - a) as f64 / (b - a) as f64,
-        (Some((_, x)), None) => x,
-        (None, Some((_, y))) => *y,
-        (None, None) => 0.0,
-    }
-}
-
-/// The shape of a fade (#91): what its level, which moves evenly from 0 to 1, is as a gain.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Shape {
-    /// Equal power, a quarter of a sine: two songs crossfading are as loud halfway as before and after.
-    #[default]
-    Smooth,
-    /// The gain is the level: a crossfade dips by 3 dB in the middle.
-    Linear,
-    /// The next song is at full level at once, while the last one fades out (smoothly).
-    Cut,
-}
-
-impl Shape {
-    pub fn parse(w: &str) -> Option<Shape> {
-        match w.to_ascii_uppercase().as_str() {
-            "SMOOTH" => Some(Shape::Smooth),
-            "LINEAR" => Some(Shape::Linear),
-            "CUT" => Some(Shape::Cut),
-            _ => None,
-        }
-    }
-    pub fn name(self) -> &'static str {
-        match self {
-            Shape::Smooth => "SMOOTH",
-            Shape::Linear => "LINEAR",
-            Shape::Cut => "CUT",
-        }
-    }
-    pub fn gain(self, level: f64) -> f64 {
-        let l = level.clamp(0.0, 1.0);
-        if self == Shape::Linear { l } else { (l * std::f64::consts::FRAC_PI_2).sin() }
-    }
-    /// The level that has this gain.
-    pub fn level(self, gain: f64) -> f64 {
-        let g = gain.clamp(0.0, 1.0);
-        if self == Shape::Linear { g } else { g.asin() / std::f64::consts::FRAC_PI_2 }
-    }
-}
-
-/// How a channel's levels (lane volume, duck, master volume and fades, 0 to 2) map to gain. Each level is
-/// mapped on its own and the gains multiply; a fade moves its level evenly and maps every step.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Curve {
-    /// The gain is the level.
-    Linear,
-    /// The gain is the level squared: 0.5 is a quarter (-12 dB), 2.0 is 4× (+12 dB).
-    #[default]
-    Square,
-    /// Even in dB: 1.0 is 0 dB and each 0.1 below is 6 dB less, down to -60 dB just above 0.0; 0.0 is silence.
-    /// Above 1.0 it is as SQUARE (2.0 is +12 dB), so no level can go further up than with SQUARE.
-    Log,
-}
-
-impl Curve {
-    pub fn parse(w: &str) -> Option<Curve> {
-        match w.to_ascii_uppercase().as_str() {
-            "LINEAR" => Some(Curve::Linear),
-            "SQUARE" => Some(Curve::Square),
-            "LOG" => Some(Curve::Log),
-            _ => None,
-        }
-    }
-    pub fn name(self) -> &'static str {
-        match self {
-            Curve::Linear => "LINEAR",
-            Curve::Square => "SQUARE",
-            Curve::Log => "LOG",
-        }
-    }
-    /// The gain for a level.
-    pub fn gain(self, level: f64) -> f64 {
-        let l = level.max(0.0);
-        match self {
-            Curve::Linear => l,
-            Curve::Square => l * l,
-            Curve::Log if l == 0.0 => 0.0,
-            Curve::Log if l <= 1.0 => 10f64.powf(60.0 * (l - 1.0) / 20.0),
-            Curve::Log => l * l,
-        }
-    }
-    /// The level that has this gain.
-    fn level(self, gain: f64) -> f64 {
-        match self {
-            Curve::Linear => gain,
-            Curve::Log if gain <= 0.0 => 0.0,
-            Curve::Log if gain <= 1.0 => (1.0 + gain.log10() * 20.0 / 60.0).max(0.0),
-            Curve::Square | Curve::Log => gain.max(0.0).sqrt(),
-        }
-    }
-}
-
 /// One of the channel's sound outputs: `ok`, `missing` (no device yet), `lost` (gone while running) or `off` (no
 /// sound on purpose), and what went wrong last, in words for the operator. A muted output gets silence but stays
 /// open; only a command mutes or unmutes it, never the server by itself.
@@ -651,121 +463,6 @@ pub struct Event {
     pub name: &'static str,
     pub topic: Topic,
     pub body: Map<String, Value>,
-}
-
-/// What the audio engine should do. The core decides; an edge plays.
-#[derive(Clone, Debug, PartialEq)]
-pub enum Audio {
-    /// The points a song's level moves between (#133), on top of its `GAIN`; none: it does not.
-    Levels {
-        clip: String,
-        points: Anchors,
-    },
-    /// The shape of the fades told after this one, in the same breath (#91). SMOOTH again after them.
-    Shape(Shape),
-    /// What the lane plays is in the headphones as well, before its fader (#215), or no longer.
-    Pfl {
-        lane: Addr,
-        on: bool,
-    },
-    /// The song that follows the one playing in the lane, for the exact moment; None: nothing does after all.
-    Next {
-        lane: Addr,
-        next: Option<Ahead>,
-    },
-    Start {
-        lane: Addr,
-        clip: String,
-        from: u64,
-        fade_in: u64,
-    },
-    /// Get this Spotify song going without anyone hearing it (#418): the sound edge says when it sounds, and what plays plays on
-    /// until then. None: not after all.
-    Ready {
-        lane: Addr,
-        song: Option<(String, u64)>,
-    },
-    /// A lane goes over into another beat on beat (#220): `lane` starts `clip` as `meet` says, by the sound of the song in lane
-    /// `after`, which ends with the crossfade. `wait`: how long until then, ms, by the clock.
-    Match {
-        lane: Addr,
-        clip: String,
-        after: Addr,
-        wait: u64,
-        meet: Meet,
-    },
-    Stop {
-        lane: Addr,
-        fade: u64,
-    },
-    /// Nothing plays in the arena any more, by a STOP: what still fades out is silent within `fade` (#280).
-    Hush {
-        fade: u64,
-    },
-    Pause {
-        lane: Addr,
-        fade: u64,
-    },
-    /// The song's own `FADE` begins: down to silence over `fade` ms, then as [`Audio::Pause`]. A fade in that is not over goes on in
-    /// it (#380): the song comes up, and goes down.
-    FadeOut {
-        lane: Addr,
-        fade: u64,
-    },
-    Resume {
-        lane: Addr,
-        fade_in: u64,
-    },
-    /// The speaker's voice goes to this channel (#158); None: nobody talks.
-    Talk {
-        channel: Option<u32>,
-    },
-    Level {
-        target: Addr,
-        prop: MixerProp,
-        level: f64,
-        ms: u64,
-    },
-    /// Hold a Spotify track ready at `from`, so that its `Start` begins in ms: the one hot Spotify cue. Only one
-    /// Spotify track can sound at a time, so the edge loads it when no Spotify track sounds.
-    Cue {
-        lane: Addr,
-        clip: String,
-        from: u64,
-    },
-    /// How the channel's levels map to gain from now.
-    Curve {
-        channel: u32,
-        curve: Curve,
-    },
-    /// A song's own level, dB (#92), wherever it plays; None: 0 dB.
-    Gain {
-        clip: String,
-        db: Option<f64>,
-    },
-    /// A file has another name now: the song that plays and its level go by that one.
-    Rename {
-        clip: String,
-        to: String,
-    },
-    /// How loud the channel's songs should be, LUFS, from the next one that starts; None: as they are.
-    Loudness {
-        channel: u32,
-        target: Option<f64>,
-    },
-    /// Silence on one output of the channel (counted from 1), or sound again, from where the channel's mix is.
-    Mute {
-        channel: u32,
-        output: usize,
-        muted: bool,
-    },
-    /// A soft chime in the headphones (#414).
-    Chime,
-    /// A test tone on the channel's unmuted outputs, or on output `output` alone (muted or not).
-    Test {
-        channel: u32,
-        output: Option<usize>,
-    },
 }
 
 /// The answer to a command, before the hub adds the code and the command's name.
@@ -806,24 +503,6 @@ impl Fx {
     pub(crate) fn ev(&mut self, name: &'static str, body: Value) {
         let Value::Object(body) = body else { unreachable!("events are objects") };
         self.events.push(Event { name, topic: Topic::State, body });
-    }
-}
-
-/// What the media scanner saw change in the folder since it last looked.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct MediaChange {
-    /// Clips new to the index (new files, files back again, and the new names of renamed files), and clips
-    /// whose file changed.
-    pub added: Vec<(String, ClipInfo)>,
-    /// Clips whose file is gone: now missing.
-    pub removed: Vec<String>,
-    /// Old name → new name: the same content under another path. The old name leaves the index.
-    pub renamed: Vec<(String, String)>,
-}
-
-impl MediaChange {
-    pub fn is_empty(&self) -> bool {
-        self.added.is_empty() && self.removed.is_empty() && self.renamed.is_empty()
     }
 }
 
@@ -940,15 +619,6 @@ impl Points {
 /// With [`Core::audio_timing`], a playing song the sound edge has said nothing of for this long goes by the
 /// clock again (no output, or the edge is stuck), so it still ends.
 pub const HEARD_STALE: u64 = 2_000;
-
-pub fn is_spotify(clip: &str) -> bool {
-    clip.starts_with("spotify:")
-}
-
-/// Is it heard through Spotify's player here: a Spotify track, or a venue's song ([`crate::venues`])? One at a time then.
-pub fn streams(clip: &str) -> bool {
-    is_spotify(clip) || venues::mark_of(clip).is_some()
-}
 
 impl Default for Core {
     fn default() -> Self {
@@ -3864,7 +3534,7 @@ impl Core {
                 let a = Addr { channel: *n, layer: Some(*layer) };
                 let Some(f) = l.fg.as_ref().filter(|f| f.run == Run::Running && !f.preview) else { continue };
                 let left = f.length.saturating_sub(f.position(now));
-                if ends(a, &f.clip) || left <= ASK + l.then.map_or(0, |t| t.ms()).max(crate::gametype::MAX_MIX) {
+                if ends(a, &f.clip) || left <= ASK + l.then.map_or(0, |t| t.ms()).max(crate::words::MAX_MIX) {
                     out.push((a, f.clip.clone(), left));
                     (l.asked, l.armed) = (true, None);
                 }

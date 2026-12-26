@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use crate::line::{Addr, How, PFL, Then, parse_addr, quote};
+use crate::words::good_name;
 
 /// The scripts that come with the program: their ID and text.
 pub const SHIPPED: &[(&str, &str)] = &[
@@ -169,10 +170,6 @@ fn good_id(id: &str) -> bool {
         && id.trim() == id
         && !id.starts_with('.')
         && id.chars().all(|c| c.is_alphanumeric() || matches!(c, '-' | '_' | '.' | ' '))
-}
-
-pub fn good_name(n: &str) -> bool {
-    (1..=60).contains(&n.chars().count()) && !n.trim().is_empty() && !n.chars().any(char::is_control)
 }
 
 /// A parameter of a script, as its table says it.

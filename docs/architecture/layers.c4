@@ -188,6 +188,11 @@ model {
       metadata {
         may 'shared libs'
       }
+      audio = module 'audio.rs' {
+        metadata {
+          path 'ovcp/src/audio.rs'
+        }
+      }
       line_ = module 'line.rs' {
         metadata {
           path 'ovcp/src/line.rs'
@@ -217,6 +222,11 @@ model {
       ovr = module 'ovr.rs' {
         metadata {
           path 'ovcp/src/ovr.rs'
+        }
+      }
+      words = module 'words.rs' {
+        metadata {
+          path 'ovcp/src/words.rs'
         }
       }
     }

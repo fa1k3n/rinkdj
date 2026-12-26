@@ -6,8 +6,8 @@
 use ovdj_names::{Message, msg};
 
 use crate::core::{Core, streams};
-use crate::gametype::MAX_MIX;
 use crate::line::{Addr, Command, GAIN_MAX, GAIN_MIN, LaneOp, MatchOp, OutputOp, PFL, SessionOp, StreamingOp, VenueOp, name_ok};
+use crate::words::MAX_MIX;
 
 /// The lanes a command names.
 fn lanes(cmd: &Command) -> Vec<Addr> {
@@ -238,11 +238,11 @@ pub fn misread(command: &str, words: &[String]) -> Option<Message> {
     }
     match command {
         "LANE" => {
-            if let Some(c) = after("COLOR").filter(|c| !c.eq_ignore_ascii_case("NONE") && crate::gametype::color(c).is_none()) {
+            if let Some(c) = after("COLOR").filter(|c| !c.eq_ignore_ascii_case("NONE") && crate::words::color(c).is_none()) {
                 return Some(msg!("refused.color", value = short(c)));
             }
             // not said back: it may be markup
-            after("ICON").filter(|c| !c.eq_ignore_ascii_case("NONE") && crate::gametype::icon(c).is_none())?;
+            after("ICON").filter(|c| !c.eq_ignore_ascii_case("NONE") && crate::words::icon(c).is_none())?;
             Some(msg!("refused.icon"))
         }
         "PLAY" if upper(1) == "THEN" && words.get(2) == words.first() => Some(msg!("refused.itself")),

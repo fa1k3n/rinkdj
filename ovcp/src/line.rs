@@ -1,11 +1,9 @@
 //! OVCP lines (handover step 1): splitting a line into parameters, with quotes and escapes; `REQ` tags; and
 //! reading a command. Commands and keywords are case-insensitive; parameters are not.
 
-use crate::playlog::{Form, PlayLogOp, Wanted};
 use std::fmt;
 
-use crate::core::{Anchors, Curve, Shape, anchors};
-use crate::game::{DataAdapter, Format, Overtime, TimeAdapter, secs};
+use crate::words::{self, Anchors, Curve, DataAdapter, Form, Format, Overtime, PlayLogOp, Shape, TimeAdapter, Wanted, anchors, secs};
 
 /// `channel` or `channel-layer`, such as `1` or `1-60`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -332,7 +330,7 @@ fn automation(p: &[String], text: &str) -> Result<AutomationOp, Refusal> {
             }
             i += 1;
         }
-        if s.name.as_ref().is_some_and(|n| !n.is_empty() && !crate::automation::good_name(n)) {
+        if s.name.as_ref().is_some_and(|n| !n.is_empty() && !words::good_name(n)) {
             return Err(Refusal::Bad);
         }
         Ok(s)
@@ -1001,7 +999,7 @@ fn num(s: &str) -> Result<u64, Refusal> {
 
 /// A crossfade's length: no longer than a game type takes (#368).
 fn mix(s: &str) -> Result<u64, Refusal> {
-    num(s).and_then(|n| if n <= crate::gametype::MAX_MIX { Ok(n) } else { Err(Refusal::Bad) })
+    num(s).and_then(|n| if n <= words::MAX_MIX { Ok(n) } else { Err(Refusal::Bad) })
 }
 
 /// Text without what cannot be seen: a control character is a space, one that has no width is left out (#363).
@@ -1499,7 +1497,7 @@ fn command(name: &str, p: &[String]) -> Result<Command, Refusal> {
             Some("SPORT") => match &p[1..] {
                 [] => return Err(Refusal::Missing),
                 [s] if s.eq_ignore_ascii_case("NONE") => GameTypeOp::Sport(None),
-                [s] if crate::gametype::is_sport(s) => GameTypeOp::Sport(Some(s.clone())),
+                [s] if words::is_sport(s) => GameTypeOp::Sport(Some(s.clone())),
                 _ => return Err(Refusal::Bad),
             },
             Some(_) => return Err(Refusal::Bad),
@@ -1600,10 +1598,10 @@ fn lane_settings(p: &[String]) -> Result<LaneSettings, Refusal> {
             "SHUFFLE" => s.look.shuffle = Some(on_off(v)?),
             "HOLD" => s.look.hold = Some(on_off(v)?),
             "COLOR" if none => s.look.color = Some(None),
-            "COLOR" => s.look.color = Some(Some(crate::gametype::color(v).ok_or(Refusal::Bad)?)),
+            "COLOR" => s.look.color = Some(Some(words::color(v).ok_or(Refusal::Bad)?)),
             "ICON" if none => s.look.icon = Some(None),
             // Untrusted: a built-in name or path data only, never markup.
-            "ICON" => s.look.icon = Some(Some(crate::gametype::icon(v).ok_or(Refusal::Bad)?)),
+            "ICON" => s.look.icon = Some(Some(words::icon(v).ok_or(Refusal::Bad)?)),
             _ => {
                 s.mix = Some(mix(v)?);
                 if let Some(shape) = p.get(i).and_then(|w| Shape::parse(w)) {

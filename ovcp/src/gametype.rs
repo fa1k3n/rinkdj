@@ -34,6 +34,7 @@ use crate::core::{AUTO_MIX, Anchors, Audio, Core, Cue, Lane, Points, Shape, anch
 use crate::line::{Addr, GAIN_MAX, GAIN_MIN, Piece, Then, parse_addr};
 use crate::state::{SavedCue, SavedLane, Show};
 use crate::venues;
+use crate::words::{ICONS, MAX_MIX, color, icon, is_sport};
 
 /// What the file says it is.
 pub const FORMAT: &str = "rinkdj-game-type";
@@ -45,31 +46,7 @@ pub const MAX_BYTES: usize = 1 << 20;
 pub const AGREE: u64 = 500;
 const MAX_LANES: usize = 200;
 const MAX_CLIPS: usize = 1000;
-pub(crate) const MAX_MIX: u64 = 60_000;
 const MAX_WITH: usize = 200;
-
-/// The built-in icons every screen draws (the web screen's pictograms).
-pub const ICONS: &[&str] = &[
-    "music", "crowd", "mic", "puck", "net", "pause", "whistle", "bolt", "burst", "horn", "drum", "bell", "loop", "trophy", "swap", "flag", "star",
-    "clock",
-];
-
-/// A colour: `#rrggbb`, kept in lower case.
-pub fn color(s: &str) -> Option<String> {
-    let h = s.trim().strip_prefix('#')?;
-    (h.len() == 6 && h.chars().all(|c| c.is_ascii_hexdigit())).then(|| format!("#{}", h.to_ascii_lowercase()))
-}
-
-/// An icon: a built-in name, or SVG path data for a 24×24 box (`M4 4h16v16H4z`). Path data can hold nothing but
-/// path commands, numbers and spaces, so it can never be markup or script.
-pub fn icon(s: &str) -> Option<String> {
-    let t = s.trim();
-    if ICONS.contains(&t) {
-        return Some(t.to_string());
-    }
-    let path = (2..=2000).contains(&t.len()) && t.starts_with(['M', 'm']) && t.chars().all(|c| "MmLlHhVvCcSsQqTtAaZz0123456789.,+-eE ".contains(c));
-    path.then(|| t.to_string())
-}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct GameType {
@@ -83,11 +60,6 @@ pub struct GameType {
     pub automation: Vec<Saved>,
     /// The sport it is for (#441).
     pub sport: Option<String>,
-}
-
-/// The form of a sport's name. Which there are is the screens' matter: one that a screen does not know has a plain background.
-pub fn is_sport(s: &str) -> bool {
-    (1..=20).contains(&s.len()) && s.chars().all(|c| c.is_ascii_lowercase() || c == '-')
 }
 
 /// A song of a plan made at home (#179).

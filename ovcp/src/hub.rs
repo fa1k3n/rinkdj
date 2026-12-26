@@ -1582,12 +1582,12 @@ impl Hub {
         let part = |i: usize| clock.get(i..i + 2).and_then(|p| p.parse::<f64>().ok()).unwrap_or(0.0);
         let wall = part(11) * 3600.0 + part(14) * 60.0 + clock.get(17..23).and_then(|p| p.parse::<f64>().ok()).unwrap_or(0.0);
         let start = self.game.starts().and_then(|s| s.split_once(' ')).filter(|(day, _)| clock.starts_with(day)).map(|(_, time)| time);
-        let gone = t.clock.as_deref().map_or(0, crate::game::secs);
+        let gone = t.clock.as_deref().map_or(0, crate::words::secs);
         let penalties: Vec<Value> = t
             .running_penalties()
             .map(|p| {
                 let number = p.number.as_ref().and_then(|n| n.parse::<u32>().ok());
-                json!({"side": p.side, "number": number, "minutes": p.minutes, "ends": crate::game::secs(&p.end), "left": crate::game::secs(&p.end).saturating_sub(gone)})
+                json!({"side": p.side, "number": number, "minutes": p.minutes, "ends": crate::words::secs(&p.end), "left": crate::words::secs(&p.end).saturating_sub(gone)})
             })
             .collect();
         json!({
@@ -2086,7 +2086,7 @@ impl Hub {
     }
 
     /// What a channel sounds like now, to the screens that draw it. Not the headphones: the screens draw what the arena hears.
-    pub fn spectrum(&mut self, channel: u32, h: crate::sound::Hearing) -> Out {
+    pub fn spectrum(&mut self, channel: u32, h: crate::words::Hearing) -> Out {
         let mut out = Out::default();
         if channel == line::PFL {
             return out;
@@ -2541,7 +2541,7 @@ mod tests {
     fn the_spectrum_goes_to_who_asks_for_it() {
         let (mut h, id) = hub();
         h.line(id, "SUBSCRIBE", 0);
-        let heard = |lufs, peak| crate::sound::Hearing { bands: vec![0, 99], lufs, peak };
+        let heard = |lufs, peak| crate::words::Hearing { bands: vec![0, 99], lufs, peak };
         assert!(h.spectrum(1, heard(None, None)).lines.is_empty(), "not to a screen that did not ask by name");
         h.line(id, "SUBSCRIBE SPECTRUM", 0);
         let out = h.spectrum(1, heard(Some(-13.84), Some(-9.06)));

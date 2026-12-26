@@ -422,7 +422,7 @@ pub fn channels_missing(core: &Core, show: &Show) -> Vec<u32> {
 /// show does not have keeps its lanes. Gives what the audio engine must hear: every lane's volume.
 pub fn apply_show(core: &mut Core, show: &Show) -> Vec<Audio> {
     core.hot = None;
-    core.sport = show.sport.clone().filter(|s| crate::gametype::is_sport(s));
+    core.sport = show.sport.clone().filter(|s| crate::words::is_sport(s));
     for (c, lanes) in &show.lanes {
         let Some(ch) = core.channels.get_mut(c).filter(|_| *c != PFL) else { continue };
         ch.lanes = lanes
@@ -450,8 +450,8 @@ pub fn apply_show(core: &mut Core, show: &Show) -> Vec<Audio> {
                 l.starts = s.starts.clone();
                 l.ends = s.ends.clone();
                 // A look from a file is untrusted too: what is not a colour or a safe icon is left out.
-                l.color = s.color.as_deref().and_then(crate::gametype::color);
-                l.icon = s.icon.as_deref().and_then(crate::gametype::icon);
+                l.color = s.color.as_deref().and_then(crate::words::color);
+                l.icon = s.icon.as_deref().and_then(crate::words::icon);
                 (*n, l)
             })
             .collect();

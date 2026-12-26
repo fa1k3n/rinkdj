@@ -184,10 +184,10 @@ views {
 
   view loopModules of ovdj.engine {
     title 'Loop 14: the parts of the engine that use each other'
-    description 'Not in time but in the code: these nine parts are one knot, each reaches every other. The hub needs the core and the core the lines, but the lines have the limits and types of the core, the game, the game types, the automation and the play log'
+    description 'Not in time but in the code: the play log answers for the hub that uses it (#462). The lines, and the words they share with every part, use none of them'
     include ovdj.engine.hub, ovdj.engine.lines, ovdj.engine.core, ovdj.engine.game, ovdj.engine.automation
     include ovdj.engine.gameTypes, ovdj.engine.state, ovdj.engine.playLog, ovdj.engine.sound
-    style ovdj.engine.lines {
+    style ovdj.engine.hub, ovdj.engine.playLog {
       color amber
     }
   }

@@ -11,6 +11,7 @@
 //!   ([`ovr_fetch`], feature `ovr`; [`ovr`] is its pure parser), and Spotify ([`spotify_edge`], feature `spotify`;
 //!   the hub's side is its jobs). Each can be replaced by a fake, as [`script`] and the sound tests do.
 
+pub mod audio;
 pub mod automation;
 #[cfg(feature = "server")]
 pub mod config;
@@ -56,6 +57,7 @@ pub mod watch;
 #[cfg(all(feature = "server", feature = "sound"))]
 pub mod wave;
 mod why;
+pub mod words;
 
 /// The protocol version that HELLO accepts.
 pub const PROTOCOL: &str = "0.1";

@@ -26,13 +26,13 @@ use ovdj_names::{Message, msg};
 use ovdj_stretch::{Knot, Warp};
 use rodio::{ChannelCount, Decoder, Sample, SampleRate, Source};
 
-use crate::core::Shape;
 use crate::desks::{DeskStream, Desks};
 use crate::grid::Meet;
 use crate::line::PFL;
 use crate::mic::{Among, Mic, Mouth};
 use crate::sound::{DECLICK_MS, Device, Found, Gain, Health, Heard, Hearing, Levels, Output, Place, Voice, file_problem};
 use crate::spectrum::{self, Ear};
+use crate::words::Shape;
 
 /// How long between tries when a device is not there, ms.
 pub const RETRY: u64 = 2_000;

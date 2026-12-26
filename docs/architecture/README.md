@@ -36,14 +36,15 @@ Amber in the pictures: the loop can feed itself, and nothing in the code stops i
 | 11 | [A connection is lost, and made again](img/loopReconnect.png) | Longer between tries, up to 5 s; a REQ is done once |
 | 12 | [**The engine fails, and is started again**](img/loopRestart.png) | A mistake in `default.toml` is not tried again on Linux. **Other faults that stay, such as a taken port, are,** so that a crash in a game always ends well. On Windows five short runs |
 | 13 | [A lane is moved, and moved back](img/loopUndo.png) | The Set list knows its own moves |
-| 14 | [The parts of the engine that use each other](img/loopModules.png) | In the code, not in time: nine parts are one knot. File by file: [the layers](#the-layers) |
+| 14 | [The parts of the engine that use each other](img/loopModules.png) | In the code, not in time: the hub and the play log. File by file: [the layers](#the-layers) |
 
 ## The layers
 
 A file may use its own layer and those below it that its layer names, and nothing goes round. From the top down:
 
 - **[OV DJ Engine](img/layersEngine.png):** Start · Edges (network, sound, media, Spotify, OVR, MCP) · Hub · Rules and state ·
-  Automation · Lines · Shared · Crates. An edge talks to the hub and never to the rules, and a script never sees the core.
+  Automation · Lines · Shared · Crates. The plain types, limits and checks that several layers need are in Shared (`words.rs`),
+  and what the sound is told to do is beside the lines (`audio.rs`). An edge talks to the hub and never to the rules, and a script never sees the core.
   From the hub down to Shared nothing reaches the disk, the network, a thread or the time of day: the time is handed in. (The
   automation reads a stopwatch, to end a script that takes too long.) The session files of the tests stand beside the edges.
 - **[OV DJ Desktop](img/layersDesktop.png):** Start · Pages (QML) · Controllers and own sound · Views · Connection · Devices ·
@@ -56,13 +57,12 @@ The breaks there are today are in its list `KNOWN`, each with its issue; one tha
 
 | | What goes round or crosses | Breaks | Issue |
 |---|---|---|---|
-| 1 | [Lines, rules and the hub, for the types they share](img/breakTypes.png), and [the edges with the core](img/breakEdgesTypes.png) | 14 | #460 |
-| 2 | [The network edge and the OVR reader, and every edge through it](img/breakHandle.png) | 4 | #461 |
-| 3 | [The state and the play log decide, and write to the disk](img/breakDisk.png) | 4 | #462 |
-| 4 | [Edges at the game, the pairing and the core, through the hub](img/breakThroughHub.png) | 3 | #463 |
-| 5 | [The settings, the connection and the game types, upward](img/breakBottom.png) | 5 | #464 |
-| 6 | [The list of controllers and its drivers](img/breakDevices.png) | 6 | #465 |
-| 7 | Stop music, Stop now, Announce and Hand over, worked out in both clients | not seen by the test | #466 |
+| 1 | [The network edge and the OVR reader, and every edge through it](img/breakHandle.png) | 4 | #461 |
+| 2 | [The state and the play log decide, and write to the disk](img/breakDisk.png) | 4 | #462 |
+| 3 | [Edges at the game, the pairing and the core, through the hub](img/breakThroughHub.png) | 3 | #463 |
+| 4 | [The settings, the connection and the game types, upward](img/breakBottom.png) | 5 | #464 |
+| 5 | [The list of controllers and its drivers](img/breakDevices.png) | 6 | #465 |
+| 6 | Stop music, Stop now, Announce and Hand over, worked out in both clients | not seen by the test | #466 |
 
 What the test does not see: a method called on a value that another module handed over, signals joined in `main.cpp`, and a
 rule written twice in two languages.

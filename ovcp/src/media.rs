@@ -25,9 +25,9 @@ use notify::event::{AccessKind, AccessMode, EventKind, MetadataKind, ModifyKind}
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::core::{ClipInfo, MediaChange};
 use crate::grid::Grid;
 use crate::sound::Loudness;
+use crate::words::{ClipInfo, MediaChange};
 
 /// The files that are songs, by extension (any case).
 pub const EXTENSIONS: &[&str] = &["mp3", "flac", "ogg", "oga", "wav", "m4a", "aac", "opus"];

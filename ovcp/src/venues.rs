@@ -10,17 +10,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::core::ClipInfo;
+pub use crate::words::{PREFIX, mark_of};
 
-/// What a venue's song is called here, before its file's mark.
-pub const PREFIX: &str = "venue:";
+use crate::words::ClipInfo;
+
 /// The most songs of a list that are read.
 const MOST: usize = 50_000;
-
-/// The mark in a venue's song's name.
-pub fn mark_of(clip: &str) -> Option<&str> {
-    clip.strip_prefix(PREFIX)
-}
 
 /// A venue's list, as `MEDIA EXPORT` writes it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

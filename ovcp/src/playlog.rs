@@ -20,6 +20,8 @@ use std::sync::{Arc, Mutex, mpsc};
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
 
+pub use crate::words::{Form, PlayLogOp, Wanted};
+
 use crate::core::{Audio, Core, Fx, Run};
 use crate::hub::Done;
 use crate::line::{Addr, PFL};
@@ -514,40 +516,6 @@ impl PlayLog {
             }
         }
     }
-}
-
-/// How an export is written.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Form {
-    Csv,
-    Json,
-    Text,
-}
-
-/// `PLAYLOG EXPORT`: which plays, and how.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Wanted {
-    /// A game's number, as `PLAYLOG GAMES` gives it.
-    pub game: Option<u64>,
-    /// Days, `2026-12-23`, both included.
-    pub from: Option<String>,
-    pub to: Option<String>,
-    pub form: Form,
-    /// The report to a sponsor (#403): of this one, or of each (`*`).
-    pub sponsor: Option<String>,
-    /// The sponsor report in English; else in Swedish.
-    pub english: bool,
-}
-
-/// `PLAYLOG …`.
-#[derive(Clone, Debug, PartialEq)]
-pub enum PlayLogOp {
-    Status,
-    Games,
-    Export(Wanted),
-    /// The sponsors with a play then, and how much.
-    Sponsors(Wanted),
-    Verify(Option<String>),
 }
 
 /// The answer to one that reads the log; Err: no such game.

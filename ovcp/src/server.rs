@@ -34,8 +34,8 @@ use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWri
 use tokio::net::TcpListener;
 use tokio::sync::{Mutex, Notify, mpsc};
 
+use crate::audio::Audio;
 use crate::config::OpenNetwork;
-use crate::core::Audio;
 use crate::hub::{Done, Hub, Id, Job, JobOp, Out};
 
 /// How long a connection may stay silent (not a line, not a frame) before it is closed.

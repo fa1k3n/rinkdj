@@ -32,11 +32,10 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio::net::TcpListener;
 
-use crate::core::streams;
-use crate::gametype::ICONS;
 use crate::hub::{Hub, Id, Out};
 use crate::line::{self, Addr, Command, GameTypeOp, LaneOp, quote};
 use crate::server::{Shared, host_ok, origin_ok};
+use crate::words::{ICONS, color, streams};
 
 /// The most songs one call adds, and the most one answer lists.
 const MOST: usize = 200;
@@ -446,7 +445,7 @@ impl NewLane {
         if let Some(i) = self.icon.as_deref().filter(|i| !ICONS.contains(i)) {
             return Err(format!("there is no icon {i:?}: choose one of {}", ICONS.join(", ")));
         }
-        if let Some(c) = self.color.as_deref().filter(|c| crate::gametype::color(c).is_none()) {
+        if let Some(c) = self.color.as_deref().filter(|c| color(c).is_none()) {
             return Err(format!("{c:?} is not a colour like #4ad07a"));
         }
         Ok(())

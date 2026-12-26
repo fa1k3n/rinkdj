@@ -36,11 +36,11 @@ model {
         }
       }
 
-      lines = component 'OVCP lines' {
+      lines = component 'OVCP lines and shared words' {
         #pure
-        description 'A line to a command. It has the types of the commands, which every other part uses, and borrows limits and types from them'
+        description 'A line to a command. It has the types of the commands, the audio instructions, and the plain types, limits and checks that every other part uses. It uses none of them'
         metadata {
-          paths ['ovcp/src/line.rs']
+          paths ['ovcp/src/line.rs', 'ovcp/src/words.rs', 'ovcp/src/audio.rs']
         }
       }
 
@@ -218,15 +218,9 @@ model {
       hub -> state 'hands the state to, after every change'
       hub -> playLog 'tells each play and each end to'
       hub -> pairing 'asks who may'
-      hub -[shares]-> sound 'has the loudness it heard as'
 
-      lines -[shares]-> core 'has the curves and shapes of'
-      lines -[shares]-> game 'has the formats and adapters of'
-      lines -[shares]-> gameTypes 'has the limits, colours and icons of'
-      lines -[shares]-> automation 'has the rule for a name of'
-      lines -[shares]-> playLog 'has the forms of the report of'
       core -[shares]-> lines 'has the commands and addresses of'
-      core -[shares]-> gameTypes 'has the longest crossfade and the venues\' songs of'
+      core -[shares]-> gameTypes 'has the venues\' songs of'
       gameTypes -> core 'writes and reads the lanes of'
       gameTypes -[shares]-> lines 'has the addresses of'
       gameTypes -> state 'puts a show in place with'
@@ -234,7 +228,6 @@ model {
       state -> core 'reads and restores'
       state -> game 'reads and restores'
       state -[shares]-> automation 'has the instances of'
-      state -[shares]-> gameTypes 'has the colours and icons of'
       state -[shares]-> lines 'has the addresses of'
       state -[shares]-> playLog 'has the file of'
       game -[shares]-> core 'has the events and replies of'
@@ -245,15 +238,14 @@ model {
       playLog -[shares]-> hub 'has the answer to a job of'
 
       server -> sound 'hands the audio instructions to, in the hub\'s order'
-      sound -[shares]-> core 'has the instructions of'
-      sound -[shares]-> lines 'has the addresses of'
+      sound -[shares]-> lines 'has the addresses and the audio instructions of'
       sound -> speakers 'opens voices on'
       speakers -> sound 'says what was played, and which outputs there are, to'
       sound -> hub 'reports positions, ends and lost outputs to'
       sound -> media 'finds the files and their loudness with'
       sound -> spotify 'plays its songs with'
 
-      media -[shares]-> core 'has the kind of a song of'
+      media -[shares]-> lines 'has the kind of a song of'
       media -> hub 'tells songs that came, went or have another name to'
       media -> measuring 'says that there are files to measure to'
       measuring -> media 'writes loudness, tempo and beats into'
@@ -276,7 +268,7 @@ model {
       automation -[shares]-> names 'words what it tells with'
 
       // The rest of the code's uses: types and helpers
-      server -[shares]-> core 'has the audio instructions of'
+      server -[shares]-> lines 'has the audio instructions of'
       server -[shares]-> start 'has the setup\'s open network of'
       notice -[shares]-> start 'has its settings of'
       start -[shares]-> lines 'reads --game with'
@@ -285,15 +277,12 @@ model {
       media -> server 'answers waveforms and covers through'
       measuring -[shares]-> sound 'has the loudness of a file as'
       measuring -[shares]-> core 'has where the beats are as'
-      speakers -[shares]-> core 'has the shapes of a fade of'
-      speakers -[shares]-> lines 'has the headphones\' number of'
+      speakers -[shares]-> lines 'has the headphones\' number and the shapes of a fade of'
       spotify -[shares]-> server 'reaches the hub through'
       kit -[shares]-> server 'reaches the hub through'
       kit -[shares]-> lines 'has its commands of'
       ovrFetch -[shares]-> lines 'knows MATCH GAMES by'
-      mcp -[shares]-> core 'has the kind of a song of'
-      mcp -[shares]-> gameTypes 'has the colours and icons of'
-      mcp -[shares]-> lines 'writes and checks its lines with'
+      mcp -[shares]-> lines 'writes and checks its lines, colours and icons with'
       testRunner -> lines 'reads lines with'
       testRunner -> game 'hands pages of OVR to'
       testRunner -> state 'keeps the state in memory with'

@@ -29,11 +29,14 @@ use std::sync::atomic::AtomicU64;
 use std::sync::{Arc, mpsc};
 use std::time::{Duration, Instant};
 
-use crate::core::{Anchors, Audio, Curve, Shape, anchored};
+use crate::audio::Audio;
 use crate::grid::Meet;
 use crate::line::{Addr, MixerProp};
 use crate::line::{GAIN_MAX, GAIN_MIN};
 use crate::spectrum;
+use crate::words::{Anchors, Curve, Shape, anchored, is_spotify};
+
+pub use crate::words::Hearing;
 
 /// Clip names to files: the media scanner's index (`MediaIndex`), or [`Folder`] without it.
 pub trait Locate: Send {
@@ -112,15 +115,6 @@ pub trait Voice {
     }
     /// What the voice played: where it is in the song, from the samples played.
     fn heard(&self) -> Heard;
-}
-
-/// What a channel sounds like now (`SPECTRUM`): the level of each band; its short-term loudness in LUFS and its peak
-/// in dBFS (#109), None when nothing measured sounds (silence, or Spotify alone).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Hearing {
-    pub bands: Vec<u8>,
-    pub lufs: Option<f32>,
-    pub peak: Option<f32>,
 }
 
 /// Where a voice is, from the samples it played.
@@ -799,7 +793,7 @@ impl<D: Device> Sound<D> {
             db = (db + anchored(all, ms)).clamp(GAIN_MIN, GAIN_MAX);
         }
         if db > 0.0 {
-            let known = if crate::core::is_spotify(clip) { None } else { self.locate.loudness(clip).filter(|l| l.lufs > Loudness::NONE) };
+            let known = if is_spotify(clip) { None } else { self.locate.loudness(clip).filter(|l| l.lufs > Loudness::NONE) };
             let room = match known {
                 Some(l) => (Loudness::CEILING - l.peak - 20.0 * (self.matched(channel, clip) as f64).log10()).max(0.0),
                 None => BLIND_RAISE,
@@ -909,7 +903,7 @@ impl<D: Device> Sound<D> {
                     old.then = Then::Stop;
                     l.leaving.push(old);
                 }
-                if crate::core::is_spotify(clip) {
+                if is_spotify(clip) {
                     // It sounds already (#418): over another of Spotify's it has taken its place in the player, with nothing left
                     // to fade out or in.
                     if let Some(c) = self.coming.take_if(|c| c.lane == *lane && c.clip == *clip) {
