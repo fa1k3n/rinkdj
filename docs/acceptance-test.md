@@ -510,7 +510,7 @@ Needs: the standard game.
    lane**. → It says **In-game** at its right, and has a shortcut there. Drag two songs to it and switch on the first switch under its name
    (plays on by itself). → It plays both songs after each other, and one fades into the other. Open its dialog, choose **Next at full at
    once** and save. Play it again. → The second song starts at full level while the first fades out. Choose **Smooth** to go back.
-3. Open **Sessions**. → The game types are at the bottom right. **Hockey**, **Normal match**, **F10 poolspel** and **Professional wrestling** come with the program. There is no
+3. Open **Sessions**. → The game types are at the bottom right. **Hockey**, **Normal match**, **F10 poolspel**, **Professional wrestling**, **Handball** and **Basketball** come with the program. There is no
    Game type in the menu at the left any more.
 4. Press **Save this setup as one…** and write `Hockey`. → It cannot be saved: that one stays as it is. Write `UAT type` and press **Save**. → It is
    in the list, "Yours · in use". The file is in `Documents/OV DJ`.
@@ -1182,6 +1182,26 @@ Needs: the standard game. Steps 1 and 2 need a touch screen.
 3. In **Setup › Look**, press Tab until a ring is round a switch, and press Enter. → It changes.
 4. In **In-game**, press Tab until a ring is round a shortcut, and press Enter. → It plays. Press Space. → What Space does for the song
    that plays, wherever the ring is.
+
+### A58. Handball and basketball
+
+Covers: DC-159, RP-189
+Needs: a few songs in the music folder. Best done with someone who plays the music at handball or basketball.
+
+1. In **Sessions**, start from **Handball**. → **Game format** says two periods of 30 min, and the background is a handball court.
+2. Look at **In-game**. → **Home goal**, **Away goal**, **7-metre throw**, **Suspension**, **Time-out**, **Break music**, **Half-time** and
+   **Crowd SFX**. Is anything missing, or in the way?
+3. Give the lanes songs, and play some of a game: a goal, a suspension, a time-out. → Each cuts in at once.
+4. Open the score at the bottom, press **Next half**, set the clock to 28:55 and start it. → It says **Half 1**. After five seconds
+   In-game says **1 minute left of the 1st half: announce it**.
+5. Let the clock reach 30:00. → **Half-time** starts by itself.
+6. In **Automation & Alerts**, open **Goal song at a goal** and give a home player a song. Press **Home goal** in In-game. → It asks who
+   scored, and plays that player's song.
+7. Start from **Basketball**. → Four periods of 10 min, **Quarter 1**, and **Home three** beside **Home basket**.
+8. Put five songs in **Starting five** and press it for each player. → A song for each press, in order: a press stops the one that plays,
+   and the next press plays the next.
+9. In **Setup › Look**, choose **Svenska**, and start from **Handboll** and **Basket**. → Every name is in Swedish.
+10. Start from **Hockey**. → Three periods of 20 min again.
 
 ## Part B. The desk with the Stream Deck
 
@@ -2200,6 +2220,7 @@ Write **OK**, **Fail** or **Skipped**, and a few words.
 | A55 | A wrestling show | laptop | |
 | A56 | The background is the sport's | laptop | |
 | A57 | By finger and by keys | laptop; a touch screen for steps 1 and 2 | |
+| A58 | Handball and basketball | laptop | |
 | B1 | Plug it in, pull it out | laptop, deck [HW] | |
 | B2 | Play from the deck | laptop, deck [HW] | |
 | B3 | The Announce key | laptop, deck [HW] | |

@@ -1725,6 +1725,9 @@ A Game Is Played In The Format Of Its League
     Click    format-change
     Click    format-remove
     OVCP Log Should Contain    → MATCH FORMAT REMOVE "U12 cup"
+    # this game is still played so, until another is chosen
+    Text Should Be    format-3    U12 cup 2 × 15
+    Click    format-0
     Should Not Be Visible    format-3
 
 Settings Choose What Feeds The Match And The Game On OVR
@@ -1898,8 +1901,8 @@ The Lanes Are Edited And Saved As A Game Type
     Take Screenshot    gametype-saveas
     Type Into    gt-saveas-name    F14 - Brinken
     Click    gt-saveas-ok
-    Text Should Be    gt-file-4    F14 - Brinken
-    Text Should Contain    gt-file-4-whose    in use
+    Text Should Be    gt-file-6    F14 - Brinken
+    Text Should Contain    gt-file-6-whose    in use
     Text Should Be    gametype-now    Started from the game type F14 - Brinken.
     # a lane removed: the file is not as the lanes are
     Go To    planning
@@ -1912,27 +1915,27 @@ The Lanes Are Edited And Saved As A Game Type
     Go To    sessions
     Text Should Contain    gametype-now    Changed since
     # started from again: the lane is back
-    Click    gt-file-4-start
+    Click    gt-file-6-start
     Should Be Visible    gametype-unsaved
     Click    gametype-confirm
     Text Should Be    gametype-preview-head    Loaded
     Click    gametype-cancel
     Text Should Not Contain    gametype-now    Changed since
     # another name, and then away, asked first
-    Click    gt-file-4-more
+    Click    gt-file-6-more
     Take Screenshot    gametype-menu
     Click    gt-menu-rename
     Type Into    gt-saveas-name    Brinken
     Click    gt-saveas-ok
-    Text Should Be    gt-file-4    Brinken
-    Click    gt-file-4-more
+    Text Should Be    gt-file-6    Brinken
+    Click    gt-file-6-more
     Click    gt-menu-delete
-    Click    gt-file-4-keep
-    Text Should Be    gt-file-4    Brinken
-    Click    gt-file-4-more
+    Click    gt-file-6-keep
+    Text Should Be    gt-file-6    Brinken
+    Click    gt-file-6-more
     Click    gt-menu-delete
-    Click    gt-file-4-delete
-    Should Not Be Visible    gt-file-4
+    Click    gt-file-6-delete
+    Should Not Be Visible    gt-file-6
 
 New Game Clears The Played Marks
     [Documentation]    #355: it was in the covers only, and said to stop the music at the second press.

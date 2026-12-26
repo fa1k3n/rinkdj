@@ -98,6 +98,15 @@ QJsonObject OvcpGameTypes::shippedFile(const QJsonObject &entry) const {
         v = l;
     }
     gt["lanes"] = lanes;
+    // those of the automations that have a name of their own, in their order
+    QJsonArray all = gt.value("automation").toArray(), called = words.value("automation").toArray();
+    for (QJsonValueRef v : all)
+        if (QJsonObject a = v.toObject(); a.contains("name") && !called.isEmpty()) {
+            a["name"] = called.takeAt(0);
+            v = a;
+        }
+    if (!all.isEmpty())
+        gt["automation"] = all;
     return gt;
 }
 

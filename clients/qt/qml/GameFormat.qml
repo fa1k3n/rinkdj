@@ -6,7 +6,8 @@ import Ovdj.Core
 Column {
     id: f
     readonly property var now: OvcpViews.format
-    readonly property var all: OvcpViews.formats
+    // one that came with a game type, or is taken from the list, is still how this game is played (#454)
+    readonly property var all: now.name && !OvcpViews.formats.some(o => o.name === now.name) ? OvcpViews.formats.concat([now]) : OvcpViews.formats
     /// The form is open; `was`: the format it changes, "" for a new one.
     property bool open: false
     property string was: ""
@@ -48,7 +49,7 @@ Column {
         width: parent.width; spacing: 6
         Line { label: qsTr("Name"); Field { id: nameIn; objectName: "format-name"; width: f.width - 108; height: 32; maximumLength: 30; enabled: f.was === "" } }
         Line { label: qsTr("Periods")
-            Repeater { model: 3; Btn { required property int index; objectName: "format-periods-" + (index + 1); height: 32; text: index + 1; kind: f.periods === index + 1 ? "acc" : ""; onClicked: f.periods = index + 1 } } }
+            Repeater { model: 4; Btn { required property int index; objectName: "format-periods-" + (index + 1); height: 32; text: index + 1; kind: f.periods === index + 1 ? "acc" : ""; onClicked: f.periods = index + 1 } } }
         Line { label: qsTr("Each period"); Field { id: lengthIn; objectName: "format-length"; width: 60; height: 32; validator: IntValidator { bottom: 1; top: 60 } } Min {} }
         Line { label: qsTr("Intermission"); Field { id: breakIn; objectName: "format-break"; width: 60; height: 32; validator: IntValidator { bottom: 0; top: 60 } } Min {} }
         Line { label: qsTr("Overtime")

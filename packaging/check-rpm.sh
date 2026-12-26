@@ -26,7 +26,7 @@ for f in /usr/bin/ovdj-engine /usr/libexec/ovdj/ovdj-engine-start \
          /usr/share/ovdj/ovcp-web/index.html /usr/share/ovdj/ovcp-web/app.webmanifest /usr/share/ovdj/ovcp-web/icons/touch-180.png /usr/share/ovdj/ovcp-web/fonts/OFL.txt \
          /usr/share/ovdj/ovcp-web/lang/web.sv.json /usr/share/ovdj/ovcp-web/lang/engine.sv.json \
          /usr/share/ovdj/default.toml /usr/share/ovdj/gametypes/standard.json /usr/share/ovdj/gametypes/normal-match.json \
-         /usr/share/ovdj/gametypes/f10-poolspel.json /usr/share/ovdj/gametypes/wrestling.json /usr/share/ovdj/ovcp-web/gametypes/index.json \
+         /usr/share/ovdj/gametypes/f10-poolspel.json /usr/share/ovdj/gametypes/wrestling.json /usr/share/ovdj/gametypes/handball.json /usr/share/ovdj/gametypes/basketball.json /usr/share/ovdj/ovcp-web/gametypes/index.json \
          /usr/lib/systemd/user/ovdj-engine.service /usr/lib/systemd/user/ovdj.service; do
     echo "$files" | grep -qx "$f" || { echo "missing in $rpm: $f" >&2; exit 1; }
 done

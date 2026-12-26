@@ -1306,7 +1306,8 @@ impl Hub {
         match op {
             GameTypeOp::Get(name) => {
                 let name = name.or_else(|| self.session.clone()).unwrap_or_default();
-                let gt = gametype::GameType { automation: self.automation.saved(), ..gametype::from_core(&self.core, &name) };
+                let game = Some(&self.game.format).filter(|f| **f != Format::default()).cloned();
+                let gt = gametype::GameType { automation: self.automation.saved(), game, ..gametype::from_core(&self.core, &name) };
                 Ok(gametype::to_json(&gt))
             }
             GameTypeOp::Sport(sport) => {
@@ -1320,7 +1321,13 @@ impl Hub {
             GameTypeOp::Check(json) => gametype::check(&self.core, &gametype::parse(&json).map_err(bad)?.follow(&self.core), spotify_on),
             GameTypeOp::Load(json) => {
                 let gt = gametype::parse(&json).map_err(bad)?.follow(&self.core);
+                let before = self.core.sport.clone();
                 let loaded = gametype::load(&mut self.core, &gt, spotify_on)?;
+                // Of another sport, without a format of its own: not that of the sport before.
+                let other = before.is_some() && gt.sport.is_some() && before != gt.sport;
+                if let Some(f) = gt.game.clone().or_else(|| other.then(Format::default)).filter(|f| *f != self.game.format) {
+                    fx.events.extend(self.game.play_as(f));
+                }
                 fx.audio.extend(loaded.audio);
                 if !loaded.marked.is_empty() {
                     let Value::Object(body) = json!({"added": loaded.marked, "removed": [], "renamed": []}) else { unreachable!() };
@@ -1591,7 +1598,7 @@ impl Hub {
             })
             .collect();
         json!({
-            "wall": wall, "start": start, "penalties": penalties, "intermission": self.game.format.intermission, "periods": self.game.format.periods,
+            "wall": wall, "start": start, "penalties": penalties, "intermission": self.game.format.intermission, "periods": self.game.format.periods, "sport": self.core.sport,
             "lanes": lanes, "score": {"home": t.score.0, "away": t.score.1}, "period": t.period,
             "overtime": t.period > self.game.format.periods, "clock": t.clock, "left": t.left(&self.game.format), "running": t.running, "final": t.final_,
             "home": g["home"]["name"], "away": g["away"]["name"],

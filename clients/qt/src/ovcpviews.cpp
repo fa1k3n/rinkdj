@@ -1569,7 +1569,7 @@ void OvcpViews::removeFormat(const QString &name) {
 QString OvcpViews::nextPeriod() const {
     const GameFormat f = gameFormat(m_game->match().value("format").toObject());
     const int next = OvcpRules::nextPeriod(m_game->match().value("period"), f);
-    return !next ? QString() : next > f.periods ? tr("Overtime") : tr("Next period");
+    return !next ? QString() : next > f.periods ? tr("Overtime") : m_game->sport() == "handball" ? tr("Next half") : m_game->sport() == "basketball" ? tr("Next quarter") : tr("Next period");
 }
 
 void OvcpViews::periodNext() {

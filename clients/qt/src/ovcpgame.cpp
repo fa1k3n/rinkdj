@@ -1616,7 +1616,7 @@ void OvcpGame::buildScore() {
     const bool final_ = m.value("final").toBool();
     const bool started = (per.isDouble() && per.toInt() > 0) || per.isString();
     const bool pre = !final_ && !started && m.value("clock").toString().isEmpty() && st >= 0;
-    const QString perTxt = final_ ? tr("Final") : per.toString() == "OT" ? tr("Overtime") : started ? tr("Period %1").arg(per.toInt()) : tr("Not started");
+    const QString perTxt = final_ ? tr("Final") : per.toString() == "OT" ? tr("Overtime") : started ? (m_sport == "handball" ? tr("Half %1") : m_sport == "basketball" ? tr("Quarter %1") : tr("Period %1")).arg(per.toInt()) : tr("Not started");
     // running penalties, counted down here between updates
     const bool stands = m.value("running").isBool() && !m.value("running").toBool();
     const double gone = stands ? 0 : (nowMs() - m_matchAt) / 1000.0;

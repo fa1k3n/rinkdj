@@ -235,7 +235,7 @@ install -Dm644 -t %{buildroot}%{_unitdir} packaging/kit/ovdj-kit.socket packagin
 
 * Sun Dec 20 2026 Puckspin <noreply@users.noreply.github.com> - 0.1.0-1
 - The OVCP server ovdj, its web screen and the user service ovdj (not enabled)
-- Game types in /usr/share/ovdj/gametypes: standard, a normal match, F10 poolspel, professional wrestling
+- Game types in /usr/share/ovdj/gametypes: standard, a normal match, F10 poolspel, professional wrestling, handball, basketball
 
 * Sat Dec 19 2026 Puckspin <noreply@users.noreply.github.com> - 0.1.0-1
 - First package: engine, desktop client, web client
